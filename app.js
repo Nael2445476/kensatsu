@@ -57,8 +57,6 @@ async function loadPermissions() {
     rows.forEach(r => { map[r.action] = r.allowed; });
     currentPermissions = map;
   } catch (e) {
-    // La table n'existe pas encore (migration pas encore exécutée) : on
-    // retombe sur l'ancien comportement figé (co-gérant = admin complet).
     console.error('Permissions indisponibles, repli sur les valeurs par défaut du rôle.', e);
     const fallback = { ...PERMISSION_DEFAULTS };
     if (ADMIN_ROLES.includes(currentUser.role)) {
@@ -81,11 +79,10 @@ let articlesCache = [];
 
 const loginThrottle = makeLoginThrottle('kensatsu_login_throttle');
 
-// --- Horaires de service (18h30 – 3h, identique à l'hôpital seimei) ---
+// --- Horaires de service (18h30 – 3h) ---
 function isServiceOpen() {
   const now = new Date();
   const totalMin = now.getHours() * 60 + now.getMinutes();
-  // 18h30 (1110) à 3h00 (180) — traverse minuit
   return totalMin >= 1110 || totalMin < 180;
 }
 
@@ -229,7 +226,7 @@ async function showDashboard() {
   if (typeof loadHistorique === 'function') loadHistorique();
 }
 
-// --- Navigation sidebar (groupes) ---
+// --- Navigation sidebar ---
 function showGroup(name) {
   document.querySelectorAll('.group-panel').forEach(p => p.classList.toggle('active', p.dataset.group === name));
   document.querySelectorAll('.snav').forEach(b => b.classList.toggle('active', b.dataset.group === name));
@@ -848,34 +845,10 @@ function renderNinjaResults(chars, isBrowse) {
     li.textContent = 'Charger plus (' + (browseTotal - browseChars.length) + ' ninjas restants)';
     li.addEventListener('click', () => loadBrowsePage());
     ul.appendChild(li);
-
-    function renderNinjaResults(chars, isBrowse) {
-  const ul = document.getElementById('ninja-results');
-  if (!ul) return;
-  ul.innerHTML = '';
-  if (chars.length === 0) {
-    ul.innerHTML = '<li class="search-result-empty">Aucun ninja trouvé</li>';
-    return;
-  }
-  chars.forEach(c => {
-    const d = (c.divisions && c.divisions[0]) || null;
-    const meta = `${rankLabel(c.rank)}${d ? ' · ' + d.type + (d.grade ? ' (' + d.grade + ')' : '') : ''}`;
-    const li = document.createElement('li');
-    li.className = 'search-result';
-    li.innerHTML = `<strong>${escapeHtml(c.name)}</strong> <span class="infraction-meta">${escapeHtml(meta)}</span>`;
-    li.addEventListener('click', () => openCasier(c.charKey, c.name, meta));
-    ul.appendChild(li);
-  });
-  if (isBrowse && browsePage < browsePages) {
-    const li = document.createElement('li');
-    li.className = 'search-result search-load-more';
-    li.textContent = 'Charger plus (' + (browseTotal - browseChars.length) + ' ninjas restants)';
-    li.addEventListener('click', () => loadBrowsePage());
-    ul.appendChild(li);
   }
 }
 
-// ── COLLE LA FONCTION openCasier ICI, TOUT EN BAS : ──
+// --- Ouverture d'un casier judiciaire (Fonction manquante ajoutée ici) ---
 async function openCasier(charKey, nomNinja, metaNinja) {
   const groupPanel = document.querySelector('.group-panel[data-group="registre"]');
   if (!groupPanel) {
