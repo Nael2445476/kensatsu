@@ -43,6 +43,7 @@
           <button class="snav" data-group="service-histo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9.5h16"/><path d="M8 3v3.5M16 3v3.5"/><path d="M9 13.5h2v3H9z"/></svg> Service</button>
           <button class="snav" data-group="agents"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.2a3 3 0 0 1 0 5.6"/><path d="M17.5 19a5.5 5.5 0 0 0-3-4.9"/></svg> Agents</button>
           <button class="snav" data-group="permissions"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Permissions</button>
+          <button class="snav" data-group="logs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 13.5h7M9 17h4"/></svg> Journal</button>
         </nav>
         <div class="sidebar-foot">
           <div class="sidebar-user"><span id="user-name"></span><span id="user-role-badge" class="role-badge"></span></div>
@@ -202,6 +203,39 @@
                   <tbody id="permissions-table-body"></tbody>
                 </table>
               </div>
+            </section>
+          </div>
+
+          <!-- GROUPE LOGS -->
+          <div class="group-panel" data-group="logs">
+            <section class="panel-section">
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 13.5h7M9 17h4"/></svg> Journal d'activité</h3>
+              <p class="info-text">Trace des actions sensibles effectuées dans la gérance : rôles, suppressions, permissions, services forcés, connexions.</p>
+              <div class="filters">
+                <div class="field"><label>Période</label>
+                  <select id="log-periode">
+                    <option value="today">Aujourd'hui</option>
+                    <option value="week" selected>Cette semaine</option>
+                    <option value="week-1">Semaine dernière</option>
+                    <option value="month">Ce mois</option>
+                    <option value="all">Tout</option>
+                  </select>
+                </div>
+                <div class="field"><label>Agent</label>
+                  <select id="log-agent"><option value="all">Tous</option></select>
+                </div>
+                <div class="field"><label>Type d'action</label>
+                  <select id="log-type"><option value="all">Toutes</option></select>
+                </div>
+                <button id="log-refresh" class="btn-primary" style="width:auto;margin-top:20px;padding:10px 20px">Actualiser</button>
+              </div>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Date/Heure</th><th>Agent</th><th>Action</th><th>Cible</th><th>Détails</th></tr></thead>
+                  <tbody id="logs-body"></tbody>
+                </table>
+              </div>
+              <p class="info-text" id="logs-missing-hint" style="display:none;">Table "logs" pas encore créée — exécute db_export/11_migration_logs.sql dans l'éditeur SQL Supabase.</p>
             </section>
           </div>
         </main>
