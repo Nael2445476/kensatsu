@@ -2,6 +2,15 @@
 // app.js — Kensatsu de Sunagakure (espace agent)
 // =====================================================================
 
+// Fallback si SESSION_KEY n'a pas été défini dans common.js
+const APP_SESSION_KEY = typeof SESSION_KEY !== 'undefined' ? SESSION_KEY : 'kensatsu_persistent_session';
+
+let currentUser = null;
+let clockInterval = null;
+let articlesCache = [];
+let selectedNinjaKey = null;
+let selectedNinjaNom = null;
+
 async function logActivite(actionType, description) {
   if (!currentUser || !currentUser.id) return;
   try {
@@ -30,7 +39,6 @@ function openCasier(charKey, nom, metaText) {
   if (typeof loadInfractionsCasier === 'function') loadInfractionsCasier(charKey);
 }
 
-const SESSION_KEY = 'kensatsu_persistent_session';
 const ZENKAI_API = 'https://db.builtbyloris.dev';
 
 const RANK_ORDER = [
@@ -101,11 +109,9 @@ function can(action) {
   return !!(currentPermissions && currentPermissions[action]);
 }
 
-let currentUser = null;
-let clockInterval = null;
-let articlesCache = [];
-
-const loginThrottle = makeLoginThrottle('kensatsu_login_throttle');
+const loginThrottle = typeof makeLoginThrottle === 'function' 
+  ? makeLoginThrottle('kensatsu_login_throttle') 
+  : { isLocked: () => false, remainingSeconds: () => 0, registerFailure: () => {}, registerSuccess: () => {} };
 
 function isServiceOpen() {
   const now = new Date();
@@ -218,7 +224,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
 
     loginThrottle.registerSuccess();
     currentUser = users[0];
-    saveSession(SESSION_KEY, currentUser);
+    saveSession(APP_SESSION_KEY, currentUser);
     await logActivite('connexion', 'Connexion au service');
     showDashboard();
   } catch (err) {
@@ -246,18 +252,18 @@ async function showDashboard() {
   loadServiceList();
   loadNinjaFilters();
   await loadArticlesCache();
-  loadHistorique();
+  if (typeof loadHistorique === 'function') loadHistorique();
 }
 
 function showGroup(name) {
   document.querySelectorAll('.group-panel').forEach(p => p.classList.toggle('active', p.dataset.group === name));
   document.querySelectorAll('.snav').forEach(b => b.classList.toggle('active', b.dataset.group === name));
-  if (name === 'code-penal') renderCodePenalTables();
-  if (name === 'historique') loadHistorique();
+  if (name === 'code-penal' && typeof renderCodePenalTables === 'function') renderCodePenalTables();
+  if (name === 'historique' && typeof loadHistorique === 'function') loadHistorique();
   if (name === 'registre') loadRegistreCasiers();
-  if (name === 'dossiers') loadDossiers();
+  if (name === 'dossiers' && typeof loadDossiers === 'function') loadDossiers();
   if (name === 'service') loadServiceList();
-  if (name === 'plaintes') loadPlaintes();
+  if (name === 'plaintes' && typeof loadPlaintes === 'function') loadPlaintes();
 }
 document.querySelectorAll('.snav').forEach(b => {
   b.addEventListener('click', () => showGroup(b.dataset.group));
@@ -267,7 +273,7 @@ document.getElementById('logout-btn').addEventListener('click', async () => {
   if (enPoste) await quitterPoste();
   await logActivite('deconnexion', 'Déconnexion du service');
   currentUser = null;
-  clearSession(SESSION_KEY);
+  clearSession(APP_SESSION_KEY);
   clearInterval(clockInterval);
   document.getElementById('dashboard-screen').classList.add('hidden');
   document.getElementById('auth-screen').classList.remove('hidden');
@@ -385,7 +391,7 @@ async function loadServiceList() {
 
 // Restauration de session persistante
 (async function restoreSession() {
-  const saved = loadSession(SESSION_KEY);
+  const saved = loadSession(APP_SESSION_KEY);
   if (saved) {
     try {
       const check = await supaGet('agents', `id=eq.${saved.id}&select=id,actif,role,specialisations,prenom,nom`);
@@ -393,7 +399,7 @@ async function loadServiceList() {
         currentUser = { ...saved, ...check[0] };
         showDashboard();
       } else {
-        clearSession(SESSION_KEY);
+        clearSession(APP_SESSION_KEY);
       }
     } catch (e) {
       currentUser = saved;
@@ -588,4 +594,12 @@ function renderRegistre() {
   });
 }
 
-initThemeToggle();
+// Fermeture de la modale Casier
+const casierCloseBtn = document.getElementById('casier-modal-close');
+if (casierCloseBtn) {
+  casierCloseBtn.addEventListener('click', () => {
+    document.getElementById('casier-modal-overlay')?.classList.add('hidden');
+  });
+}
+
+if (typeof initThemeToggle === 'function') initThemeToggle();
