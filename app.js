@@ -91,6 +91,16 @@ async function loadPermissions() {
   }
 }
 
+async function loadArticlesCache() {
+  try {
+    const rows = await supaGet('articles_code_penal', 'select=*');
+    articlesCache = rows || [];
+  } catch (e) {
+    console.error("Erreur lors du chargement des articles du code pénal :", e);
+    articlesCache = [];
+  }
+}
+
 function can(action) {
   if (currentUser && currentUser.role === 'gerant') return true;
   return !!(currentPermissions && currentPermissions[action]);
@@ -235,7 +245,7 @@ async function showDashboard() {
   checkExistingPoste();
   loadServiceList();
   loadNinjaFilters();
-  loadArticlesCache();
+  await loadArticlesCache();
   loadHistorique();
 }
 
@@ -372,8 +382,6 @@ async function loadServiceList() {
   }
 }
 
-let selectedNinjaKey = null;
-let selectedNinjaNom = '';
 let ninjaSearchTimer = null;
 let browseChars = [];
 let browsePage = 0;
