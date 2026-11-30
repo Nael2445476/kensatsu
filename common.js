@@ -2,9 +2,6 @@
 // common.js — Fonctions partagées entre index.html (app.js) et
 // admin.html (admin.js) : accès Supabase, hash du sceau, échappement
 // HTML, gestion de session, thème clair/sombre.
-//
-// Même modèle que le repo seimei : voir SECURITY.md pour les limites
-// de sécurité de ce modèle (clé publique Supabase + RPC).
 // =====================================================================
 
 const SUPABASE_URL = 'https://dmngeqhefpwnmvvsyffx.supabase.co/rest/v1';
@@ -89,7 +86,9 @@ function escapeHtml(text) {
   return d.innerHTML;
 }
 
-// --- Session ---
+// --- Session persistante (localStorage) ---
+const SESSION_KEY = 'kensatsu_persistent_session';
+
 function sanitizeUserForStorage(user) {
   if (!user) return null;
   const { sceau, ...safe } = user;
