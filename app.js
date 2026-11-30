@@ -846,8 +846,8 @@ function renderNinjaResults(chars, isBrowse) {
   }
 }
 
-// --- Ouverture d'un casier judiciaire ---
-async function openCasier(charKey, nomNinja, metaNinja) {
+// --- Ouverture d'un casier judiciaire (Exposé globalement sur window) ---
+window.openCasier = async function(charKey, nomNinja, metaNinja) {
   const groupPanel = document.querySelector('.group-panel[data-group="registre"]');
   if (!groupPanel) {
     showGroup('registre');
@@ -886,4 +886,4 @@ async function openCasier(charKey, nomNinja, metaNinja) {
   } catch (e) {
     console.error("Erreur lors du chargement du casier:", e);
   }
-}
+};
