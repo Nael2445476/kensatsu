@@ -79,6 +79,17 @@ let currentUser = null;
 let clockInterval = null;
 let articlesCache = [];
 
+// --- Journal d'activité (voir common.js : recordLog) ---
+function logAction(action, cible, details) {
+  return recordLog(action, {
+    acteurId: currentUser ? currentUser.id : null,
+    acteurNom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Inconnu',
+    acteurRole: currentUser ? currentUser.role : null,
+    cible,
+    details
+  });
+}
+
 const loginThrottle = makeLoginThrottle('kensatsu_login_throttle');
 
 // --- Horaires de service (18h30 – 3h, identique à l'hôpital seimei) ---
@@ -150,6 +161,7 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
 
     const hashed = await hashSceau(sceau);
     await supaPost('agents', { nom, prenom, sceau: hashed, role: 'gardien_provisoire' }, true);
+    recordLog('agent.inscription', { acteurNom: `${prenom} ${nom}`, cible: `${prenom} ${nom}` });
     sucEl.textContent = 'Enregistrement réussi ! Vous pouvez maintenant vous identifier.';
     document.getElementById('register-form').reset();
   } catch (err) {
@@ -315,6 +327,7 @@ async function prendrePoste() {
     const result = await supaPost('postes', { agent_id: currentUser.id, debut: new Date().toISOString(), actif: true });
     posteId = result[0].id;
     enPoste = true;
+    logAction('service.prise', null);
     updatePosteUI();
     loadServiceList();
   } catch (e) { console.error(e); }
@@ -326,6 +339,7 @@ async function quitterPoste() {
     await supaPatch('postes', `id=eq.${posteId}`, { actif: false, fin: new Date().toISOString() }, true);
     enPoste = false;
     posteId = null;
+    logAction('service.fin', null);
     updatePosteUI();
     loadServiceList();
   } catch (e) { console.error(e); }
@@ -523,6 +537,7 @@ document.getElementById('plainte-form').addEventListener('submit', async (e) => 
       photo_data: plaintePhotoDataUrl,
       created_by: currentUser.id
     }, true);
+    logAction('plainte.creation', plaignantNom, { motif });
     resetPlainteForm();
     loadPlaintes();
   } catch (err) {
@@ -640,7 +655,9 @@ document.getElementById('plaintes-list').addEventListener('click', async (e) => 
   if (delBtn) {
     if (!confirm('Supprimer définitivement cette plainte ?')) return;
     try {
+      const plainte = plaintesCache.find(p => p.id === delBtn.dataset.id);
       await supaDelete('plaintes', `id=eq.${delBtn.dataset.id}`);
+      logAction('plainte.suppression', plainte ? plainte.plaignant_nom : delBtn.dataset.id);
       openPlaintesIds.delete(delBtn.dataset.id);
       loadPlaintes();
     } catch (err) { console.error(err); }
@@ -670,7 +687,9 @@ document.getElementById('plaintes-list').addEventListener('change', async (e) =>
   const id = sel.dataset.id;
   sel.className = 'statut-select plainte-statut-select statut-select-' + sel.value;
   try {
+    const plainte = plaintesCache.find(p => p.id === id);
     await supaPatch('plaintes', `id=eq.${id}`, { statut: sel.value, updated_at: new Date().toISOString() }, true);
+    logAction('plainte.statut', plainte ? plainte.plaignant_nom : id, { statut: sel.value });
     loadPlaintes();
   } catch (err) { console.error(err); }
 });
@@ -1046,6 +1065,7 @@ function renderInfractionItem(r) {
     const nowPaye = btn.dataset.paye === 'true';
     try {
       await supaPatch('infractions', `id=eq.${id}`, { paye: !nowPaye, paid_at: !nowPaye ? new Date().toISOString() : null }, true);
+      logAction('infraction.statut_paiement', selectedNinjaNom, { paye: !nowPaye, article: art.code || null });
       await loadInfractionsList();
       loadHistorique();
     } catch (e) { console.error(e); }
@@ -1057,6 +1077,7 @@ function renderInfractionItem(r) {
       if (!confirm('Supprimer définitivement cette infraction du casier ?')) return;
       try {
         await supaDelete('infractions', `id=eq.${id}`);
+        logAction('infraction.suppression', selectedNinjaNom, { article: art.code || null, montant: r.montant });
         await loadInfractionsList();
         loadHistorique();
         loadRegistreCasiers();
@@ -1227,6 +1248,7 @@ document.getElementById('infraction-form').addEventListener('submit', async (e) 
       commentaire: document.getElementById('inf-commentaire').value.trim() || null,
       agent_id: currentUser.id
     }, true);
+    logAction('infraction.creation', selectedNinjaNom, { article: art.code, montant, aggravante });
 
     document.getElementById('infraction-form').reset();
     selectedArticleId = null;
@@ -1344,6 +1366,7 @@ document.getElementById('dossier-form').addEventListener('submit', async (e) => 
       statut: document.getElementById('dossier-statut').value,
       created_by: currentUser.id
     }, true);
+    logAction('dossier.creation', titre);
     document.getElementById('dossier-form').reset();
     loadDossiers();
   } catch (err) {
@@ -1410,7 +1433,9 @@ document.getElementById('dossier-modal-close').addEventListener('click', () => {
 document.getElementById('dossier-modal-statut').addEventListener('change', async (e) => {
   if (!openDossierId) return;
   try {
+    const dossier = dossiersCache.find(d => d.id === openDossierId);
     await supaPatch('dossiers_enquete', `id=eq.${openDossierId}`, { statut: e.target.value, updated_at: new Date().toISOString() }, true);
+    logAction('dossier.statut', dossier ? dossier.titre : openDossierId, { statut: e.target.value });
     loadDossiers();
   } catch (err) { console.error(err); }
 });
@@ -1419,7 +1444,9 @@ document.getElementById('dossier-delete-btn').addEventListener('click', async ()
   if (!openDossierId) return;
   if (!confirm('Supprimer définitivement ce dossier (notes et photos incluses) ?')) return;
   try {
+    const dossier = dossiersCache.find(d => d.id === openDossierId);
     await supaDelete('dossiers_enquete', `id=eq.${openDossierId}`);
+    logAction('dossier.suppression', dossier ? dossier.titre : openDossierId);
     document.getElementById('dossier-modal-overlay').classList.add('hidden');
     openDossierId = null;
     loadDossiers();
