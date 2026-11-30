@@ -734,6 +734,7 @@ async function loadLogs() {
     console.error(e);
     tbody.innerHTML = '';
     hint.style.display = 'block';
+    hint.textContent = `Erreur de chargement du journal : ${e.raw || e.message || e}. Vérifie que db_export/11_migration_logs.sql a bien été exécuté.`;
   }
 }
 
