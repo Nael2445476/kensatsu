@@ -168,6 +168,24 @@ function formatRyos(n) {
   return new Intl.NumberFormat('fr-FR').format(Math.round(n)) + ' ₽';
 }
 
+// --- Journal d'activité (table "logs", voir db_export/11_migration_logs.sql) ---
+// Fire-and-forget : une erreur de log ne doit jamais casser l'action
+// métier qui vient de réussir. On avale l'erreur et on log en console.
+async function recordLog(action, { acteurId = null, acteurNom = 'Système', acteurRole = null, cible = null, details = null } = {}) {
+  try {
+    await supaPost('logs', {
+      acteur_id: acteurId,
+      acteur_nom: acteurNom,
+      acteur_role: acteurRole,
+      action,
+      cible,
+      details
+    }, true);
+  } catch (e) {
+    console.error('Log non enregistré (table "logs" absente ?) :', e);
+  }
+}
+
 // --- Badge de jugement (❌ / ✅ / ⏳) ---
 function jugementBadge(v) {
   if (v === 'oui') return '<span class="jbadge jbadge-oui" title="Jugement">✅</span>';
