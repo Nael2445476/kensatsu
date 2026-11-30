@@ -74,7 +74,19 @@ const ACTION_LABELS = {
   'service.ajout_force': 'Mise en service forcée',
   'service.retrait_force': 'Retrait de service forcé',
   'service.modification': 'Correction d\'un service',
-  'service.suppression': 'Suppression d\'un service'
+  'service.suppression': 'Suppression d\'un service',
+  'service.prise': 'Prise de service',
+  'service.fin': 'Fin de service',
+  'infraction.creation': 'Amende émise',
+  'infraction.statut_paiement': 'Changement payé / impayé',
+  'infraction.suppression': 'Suppression d\'une infraction',
+  'plainte.creation': 'Plainte enregistrée',
+  'plainte.statut': 'Changement de statut de plainte',
+  'plainte.suppression': 'Suppression d\'une plainte',
+  'dossier.creation': 'Dossier d\'enquête ouvert',
+  'dossier.statut': 'Changement de statut de dossier',
+  'dossier.suppression': 'Suppression d\'un dossier',
+  'agent.inscription': 'Inscription d\'un nouvel agent'
 };
 
 function logAdmin(action, cible, details) {
