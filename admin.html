@@ -3,255 +3,204 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kensatsu de Sunagakure — Police &amp; Parquet</title>
+  <title>Gérance — Kensatsu de Sunagakure</title>
   <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="admin.css?v=25">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Sans+JP:wght@300;400;700&display=swap" rel="stylesheet">
 </head>
 <body>
   <div class="sand-overlay"></div>
   <button id="theme-toggle" class="theme-toggle" title="Basculer clair / sombre"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13.5A7.5 7.5 0 1 1 10.5 4 6 6 0 0 0 20 13.5Z"/></svg></button>
 
-  <!-- LOGIN / REGISTER -->
+  <!-- LOGIN -->
   <div id="auth-screen" class="screen">
     <div class="auth-container">
-      <div class="kensatsu-emblem"><svg width="70" height="70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 5.7v5.1c0 4.2 3 7.3 7 8.7 4-1.4 7-4.5 7-8.7V5.7L12 3Z"/><path d="M9.5 12l1.8 1.8L15 10"/></svg></div>
-      <h1>Kensatsu de Sunagakure</h1>
-      <p class="subtitle">Police &amp; Parquet — Registre des Casiers Judiciaires</p>
-
-      <div class="tabs">
-        <button class="tab active" data-tab="login">Identification</button>
-        <button class="tab" data-tab="register">Enregistrement</button>
-      </div>
-
+      <div class="kensatsu-emblem"><svg width="70" height="70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 5.7v5.1c0 4.2 3 7.3 7 8.7 4-1.4 7-4.5 7-8.7V5.7L12 3Z"/></svg></div>
+      <h1>Direction de la Kensatsu</h1>
+      <p class="subtitle">Réservé à la gérance</p>
       <form id="login-form" class="auth-form">
-        <div class="field"><label>Nom</label><input type="text" id="login-nom" placeholder="Asakura" maxlength="60" autocomplete="off" required></div>
-        <div class="field"><label>Prénom</label><input type="text" id="login-prenom" placeholder="Shinji" maxlength="60" autocomplete="off" required></div>
-        <div class="field"><label>Sceau Secret</label><input type="password" id="login-sceau" placeholder="Votre sceau d'identification" maxlength="100" autocomplete="current-password" required></div>
-        <button type="submit" class="btn-primary">Entrer en Service</button>
+        <div class="field"><label>Nom</label><input type="text" id="login-nom" maxlength="60" autocomplete="off" required></div>
+        <div class="field"><label>Prénom</label><input type="text" id="login-prenom" maxlength="60" autocomplete="off" required></div>
+        <div class="field"><label>Sceau Secret</label><input type="password" id="login-sceau" maxlength="100" autocomplete="current-password" required></div>
+        <button type="submit" class="btn-primary">Accéder à la Direction</button>
         <p id="login-error" class="error"></p>
       </form>
-
-      <form id="register-form" class="auth-form hidden">
-        <div class="field"><label>Nom</label><input type="text" id="reg-nom" placeholder="Asakura" maxlength="60" autocomplete="off" required></div>
-        <div class="field"><label>Prénom</label><input type="text" id="reg-prenom" placeholder="Shinji" maxlength="60" autocomplete="off" required></div>
-        <div class="field"><label>Sceau Secret</label><input type="password" id="reg-sceau" placeholder="Choisissez votre sceau (6 caractères min.)" maxlength="100" autocomplete="new-password" required></div>
-        <div class="field"><label>Confirmer le Sceau</label><input type="password" id="reg-sceau2" placeholder="Confirmez votre sceau" maxlength="100" autocomplete="new-password" required></div>
-        <button type="submit" class="btn-primary">S'enregistrer</button>
-        <p id="reg-error" class="error"></p>
-        <p id="reg-success" class="success"></p>
-      </form>
+      <a href="index.html" class="back-link">← Retour au registre</a>
     </div>
   </div>
 
-  <!-- DASHBOARD -->
-  <div id="dashboard-screen" class="screen hidden">
+  <!-- ADMIN DASHBOARD -->
+  <div id="admin-screen" class="screen hidden">
     <div class="admin-layout">
       <aside class="admin-sidebar">
         <div class="sidebar-brand">
           <span class="brand-ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 5.7v5.1c0 4.2 3 7.3 7 8.7 4-1.4 7-4.5 7-8.7V5.7L12 3Z"/></svg></span>
-          <span class="brand-txt">Kensatsu<small>Sunagakure</small></span>
+          <span class="brand-txt">Direction<small>Kensatsu · Sunagakure</small></span>
         </div>
         <nav class="sidebar-nav">
-          <button class="snav active" data-group="service"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg> Prise de Service</button>
-          <button class="snav" data-group="casiers"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4"/><path d="M9 13h6M9 16.5h6"/></svg> Casiers</button>
-          <button class="snav" data-group="registre"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="1.5"/><path d="M7 9h10M7 13h10M7 17h6"/></svg> Registre</button>
-          <button class="snav" data-group="plaintes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l3 3v15H6Z"/><path d="M15 3v3h3"/><path d="M9 12h6M9 15.5h6M9 8.5h3"/></svg> Plaintes</button>
-          <button class="snav" data-group="historique"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg> Historique</button>
-          <button class="snav" data-group="code-penal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg> Code Pénal</button>
-          <button class="snav" data-group="dossiers" id="dossiers-nav" style="display:none;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/></svg> Dossiers d'enquête</button>
+          <button class="snav active" data-group="stats"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M11 20V4M18 20v-7"/></svg> Statistiques</button>
+          <button class="snav" data-group="compta"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.2c0-1.2 1.1-2.2 2.5-2.2s2.5.9 2.5 2c0 2.6-5 1.4-5 4 0 1.1 1.1 2 2.5 2s2.5-1 2.5-2.2"/></svg> Comptabilité</button>
+          <button class="snav" data-group="service-histo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9.5h16"/><path d="M8 3v3.5M16 3v3.5"/><path d="M9 13.5h2v3H9z"/></svg> Service</button>
+          <button class="snav" data-group="agents"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.2a3 3 0 0 1 0 5.6"/><path d="M17.5 19a5.5 5.5 0 0 0-3-4.9"/></svg> Agents</button>
+          <button class="snav" data-group="permissions"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Permissions</button>
         </nav>
         <div class="sidebar-foot">
-          <div class="sidebar-user"><span id="user-name"></span><span id="user-role" class="role-badge"></span></div>
-          <a href="admin.html" class="sidebar-link" id="gerance-link" style="display:none;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 5.7v5.1c0 4.2 3 7.3 7 8.7 4-1.4 7-4.5 7-8.7V5.7L12 3Z"/></svg> Gérance</a>
-          <button id="logout-btn" class="sidebar-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 17l5-5-5-5M21 12H9"/></svg> Quitter le service</button>
+          <div class="sidebar-user"><span id="user-name"></span><span id="user-role-badge" class="role-badge"></span></div>
+          <a href="index.html" class="sidebar-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V19h12V9.5"/></svg> Retour au registre</a>
+          <button id="logout-btn" class="sidebar-link"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M16 17l5-5-5-5M21 12H9"/></svg> Déconnexion</button>
         </div>
       </aside>
 
       <div class="admin-content">
         <main>
-          <section class="status-section">
-            <div id="server-status" class="status-card">
-              <div class="status-indicator offline"></div>
-              <span>Le village est endormi — Hors horaires de service</span>
-            </div>
-            <div class="clock" id="clock"></div>
-          </section>
+          <!-- GROUPE STATISTIQUES -->
+          <div class="group-panel active" data-group="stats">
+            <section class="panel-section">
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M11 20V4M18 20v-7"/></svg> Statistiques Générales</h3>
+              <div class="stat-grid">
+                <div class="stat-card"><div class="stat-value" id="stat-total-infractions">0</div><div class="stat-label">Infractions enregistrées</div></div>
+                <div class="stat-card"><div class="stat-value" id="stat-total-agents">0</div><div class="stat-label">Agents actifs</div></div>
+                <div class="stat-card"><div class="stat-value" id="stat-total-casiers">0</div><div class="stat-label">Casiers ouverts</div></div>
+                <div class="stat-card"><div class="stat-value" id="stat-total-dossiers">0</div><div class="stat-label">Dossiers d'enquête</div></div>
+                <div class="stat-card"><div class="stat-value" id="stat-total-plaintes">0</div><div class="stat-label">Plaintes enregistrées</div></div>
+                <div class="stat-card"><div class="stat-value" id="stat-en-service">0</div><div class="stat-label">Agents en service</div></div>
+              </div>
+              <p class="info-text" style="margin-top:6px;">Le détail des Ryos (collecté, impayé, par agent) est dans l'onglet <strong>Comptabilité</strong>.</p>
+            </section>
+          </div>
+
+          <!-- GROUPE COMPTABILITE -->
+          <div class="group-panel" data-group="compta">
+            <section class="panel-section">
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.2c0-1.2 1.1-2.2 2.5-2.2s2.5.9 2.5 2c0 2.6-5 1.4-5 4 0 1.1 1.1 2 2.5 2s2.5-1 2.5-2.2"/></svg> Comptabilité des Ryos</h3>
+              <p class="info-text">Suis les Ryos collectés/impayés sur une période, filtrés par agent ou catégorie.</p>
+              <div class="filters">
+                <div class="field"><label>Période</label>
+                  <select id="compta-periode">
+                    <option value="today">Aujourd'hui</option>
+                    <option value="week" selected>Cette semaine</option>
+                    <option value="week-1">Semaine dernière</option>
+                    <option value="month">Ce mois</option>
+                    <option value="all">Tout</option>
+                  </select>
+                </div>
+                <div class="field"><label>Agent</label>
+                  <select id="compta-agent"><option value="all">Tous</option></select>
+                </div>
+                <div class="field"><label>Catégorie</label>
+                  <select id="compta-categorie">
+                    <option value="">Toutes</option>
+                    <option value="mineur">Délits mineurs</option>
+                    <option value="majeur">Délits majeurs</option>
+                    <option value="crime">Crimes</option>
+                  </select>
+                </div>
+                <button id="compta-refresh" class="btn-primary" style="width:auto;margin-top:20px;padding:10px 20px">Actualiser</button>
+              </div>
+              <div class="stat-grid" style="margin-top:18px;">
+                <div class="stat-card"><div class="stat-value" id="compta-total">0</div><div class="stat-label">Infractions sur la période</div></div>
+                <div class="stat-card"><div class="stat-value" id="compta-collecte">0 ₽</div><div class="stat-label">Collecté</div></div>
+                <div class="stat-card"><div class="stat-value" id="compta-impaye">0 ₽</div><div class="stat-label">Impayé</div></div>
+                <div class="stat-card"><div class="stat-value" id="compta-emis">0 ₽</div><div class="stat-label">Total émis</div></div>
+              </div>
+              <h3 style="margin-top:6px;">Détail par agent</h3>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Agent</th><th>Infractions</th><th>Collecté</th><th>Impayé</th></tr></thead>
+                  <tbody id="compta-agents-body"></tbody>
+                </table>
+              </div>
+              <h3 style="margin-top:18px;">Détail par catégorie</h3>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Catégorie</th><th>Infractions</th><th>Collecté</th><th>Impayé</th></tr></thead>
+                  <tbody id="compta-categories-body"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
 
           <!-- GROUPE SERVICE -->
-          <div class="group-panel active" data-group="service">
+          <div class="group-panel" data-group="service-histo">
             <section class="panel-section">
-              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg> Prise de Service</h3>
-              <p class="info-text">Les portes de la kensatsu sont ouvertes de <strong>18h30</strong> à <strong>3h00</strong>. Les services encore actifs à 3h sont automatiquement clôturés.</p>
-              <div class="poste-controls">
-                <button id="btn-service" class="btn-poste">Prendre son service</button>
-                <span id="service-badge" class="poste-badge">Hors service</span>
-              </div>
-              <div class="list-box">
-                <h4>Agents actuellement en service</h4>
-                <ul id="service-list"></ul>
-              </div>
-            </section>
-          </div>
-
-          <!-- GROUPE CASIERS -->
-          <div class="group-panel" data-group="casiers">
-            <section class="panel-section">
-              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4"/></svg> Recherche &amp; Casiers Judiciaires</h3>
-              <p class="info-text">Recherche un ninja (via le registre Zenkai) pour consulter son casier et, si besoin, lui adresser une infraction.</p>
-
-              <div class="form-grid">
-                <input type="text" id="ninja-search" placeholder="Rechercher un ninja par nom..." maxlength="60" autocomplete="off">
-                <div class="search-filters">
-                  <select id="filter-rank" autocomplete="off"><option value="">Tous les grades</option></select>
-                  <select id="filter-division" autocomplete="off"><option value="">Toutes les sections</option></select>
-                </div>
-              </div>
-              <ul id="ninja-results" class="search-results"></ul>
-            </section>
-          </div>
-
-          <!-- GROUPE REGISTRE -->
-          <div class="group-panel" data-group="registre">
-            <section class="panel-section">
-              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="1.5"/><path d="M7 9h10M7 13h10M7 17h6"/></svg> Registre des Casiers</h3>
-              <p class="info-text">Tous les ninjas ayant déjà un casier ouvert à la kensatsu, les plus récemment actifs en premier.</p>
-              <div class="form-grid">
-                <input type="text" id="registre-search" placeholder="Rechercher un ninja..." maxlength="60" autocomplete="off">
-                <div class="search-filters">
-                  <select id="registre-statut">
-                    <option value="">Tous les casiers</option>
-                    <option value="impaye">Avec amende impayée</option>
-                    <option value="paye">Entièrement payé</option>
-                  </select>
-                  <select id="registre-tri">
-                    <option value="recent">Plus récent d'abord</option>
-                    <option value="montant">Impayé le plus élevé</option>
-                    <option value="count">Le plus d'infractions</option>
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9.5h16"/><path d="M8 3v3.5M16 3v3.5"/></svg> Historique des Services</h3>
+              <p class="info-text">Suivi des prises de service des agents.</p>
+              <div class="filters">
+                <div class="field"><label>Période</label>
+                  <select id="service-periode">
+                    <option value="today">Aujourd'hui</option>
+                    <option value="week" selected>Cette semaine</option>
+                    <option value="week-1">Semaine dernière</option>
+                    <option value="month">Ce mois</option>
+                    <option value="all">Tout</option>
                   </select>
                 </div>
+                <div class="field"><label>Agent</label>
+                  <select id="service-agent"><option value="all">Tous</option></select>
+                </div>
+                <button id="service-refresh" class="btn-primary" style="width:auto;margin-top:20px;padding:10px 20px">Actualiser</button>
               </div>
-              <div class="list-box">
-                <ul id="registre-list" class="search-results"></ul>
+              <div class="stat-grid" style="margin-top:18px;">
+                <div class="stat-card"><div class="stat-value" id="service-en-cours">0</div><div class="stat-label">Actuellement en service</div></div>
+                <div class="stat-card"><div class="stat-value" id="service-total-postes">0</div><div class="stat-label">Services sur la période</div></div>
+                <div class="stat-card"><div class="stat-value" id="service-total-temps">0h</div><div class="stat-label">Temps total cumulé</div></div>
+              </div>
+              <h3 style="margin-top:6px;">Récapitulatif par agent</h3>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Agent</th><th>Nb de services</th><th>Temps total</th><th>Moy. / service</th><th>Dernier service</th></tr></thead>
+                  <tbody id="service-recap-body"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel-section">
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg> Gestion en direct</h3>
+              <p class="info-text">Mets un agent en service ou retire-le manuellement, quelle que soit l'heure.</p>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Agent</th><th>Statut</th><th>Depuis</th><th></th></tr></thead>
+                  <tbody id="postes-admin-body"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel-section">
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h10"/></svg> Détail des Services</h3>
+              <p class="info-text">Corrige le début/la fin d'un service, ou supprime une entrée erronée (filtres période/agent ci-dessus).</p>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Agent</th><th>Date</th><th>Début</th><th>Fin</th><th>Durée</th><th>Statut</th><th></th></tr></thead>
+                  <tbody id="service-detail-body"></tbody>
+                </table>
               </div>
             </section>
           </div>
 
-          <!-- GROUPE PLAINTES -->
-          <div class="group-panel" data-group="plaintes">
+          <!-- GROUPE AGENTS -->
+          <div class="group-panel" data-group="agents">
             <section class="panel-section">
-              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l3 3v15H6Z"/><path d="M15 3v3h3"/><path d="M9 12h6M9 15.5h6M9 8.5h3"/></svg> Registre des Plaintes</h3>
-              <button type="button" id="plaintes-toggle" class="panel-toggle-btn">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-                Déposer une nouvelle plainte
-                <svg class="panel-toggle-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-              </button>
-              <div id="plaintes-body" class="hidden">
-              <p class="info-text">Enregistre une plainte déposée par un ninja, puis suis son traitement.</p>
-              <form id="plainte-form" class="form-grid">
-                <div class="form-label">Plaignant</div>
-                <div class="article-search-wrap">
-                  <svg class="article-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                  <input type="text" id="plainte-plaignant-search" placeholder="Rechercher le plaignant parmi les ninjas..." maxlength="80" autocomplete="off" required>
-                </div>
-                <ul id="plainte-plaignant-results" class="search-results hidden"></ul>
-                <div id="plainte-plaignant-grade" class="article-preview hidden"></div>
-
-                <div class="form-label">Accusé(s) (optionnel — plusieurs possibles)</div>
-                <div class="article-search-wrap">
-                  <svg class="article-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                  <input type="text" id="plainte-accuse-search" placeholder="Rechercher un accusé parmi les ninjas puis l'ajouter..." maxlength="80" autocomplete="off">
-                </div>
-                <ul id="plainte-accuse-results" class="search-results hidden"></ul>
-                <div id="plainte-accuses-selected" class="infraction-badges"></div>
-
-                <div class="form-label">Moment des faits</div>
-                <input type="datetime-local" id="plainte-moment">
-
-                <div class="form-label">Faits reprochés</div>
-                <div class="article-search-wrap">
-                  <svg class="article-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                  <input type="text" id="plainte-articles-search" placeholder="Rechercher un délit/crime à ajouter..." autocomplete="off">
-                </div>
-                <ul id="plainte-articles-results" class="search-results hidden"></ul>
-                <div id="plainte-articles-selected" class="infraction-badges"></div>
-
-                <div class="form-label">Résumé des faits</div>
-                <textarea id="plainte-motif" placeholder="Décris les faits reprochés..." rows="4" required></textarea>
-
-                <div class="form-label">Image (optionnel)</div>
-                <div class="casier-photo-wrap" id="plainte-photo-wrap" style="width:120px;height:96px;" title="Cliquer ou coller (Ctrl+V)">
-                  <img id="plainte-photo-img" class="casier-photo hidden" alt="Photo jointe">
-                  <div id="plainte-photo-hint" class="casier-photo-hint">Cliquer ou coller (Ctrl+V)</div>
-                </div>
-
-                <button type="submit" class="btn-primary">Enregistrer la plainte</button>
-                <p id="plainte-status" class="error"></p>
-              </form>
-              </div>
-              <div class="plaintes-list-head">
-                <span class="plaintes-list-count" id="plaintes-count"></span>
-                <div class="search-filters">
-                  <select id="plainte-statut-filtre">
-                    <option value="">Tous les statuts</option>
-                    <option value="nouvelle">Nouvelle</option>
-                    <option value="en_cours">En cours</option>
-                    <option value="traitee">Traitée</option>
-                    <option value="classee">Classée</option>
-                  </select>
-                </div>
-              </div>
-              <div class="list-box">
-                <ul id="plaintes-list" class="dossiers-grid"></ul>
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/></svg> Gestion des Agents</h3>
+              <p class="info-text">Attribue les grades (gardien provisoire → gérant) et active ou désactive les comptes.</p>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Agent</th><th>Rôle actuel</th><th>Attribuer</th><th>Enquêteur</th><th>Statut</th><th></th></tr></thead>
+                  <tbody id="agents-body"></tbody>
+                </table>
               </div>
             </section>
           </div>
 
-          <!-- GROUPE HISTORIQUE -->
-          <div class="group-panel" data-group="historique">
+          <!-- GROUPE PERMISSIONS -->
+          <div class="group-panel" data-group="permissions">
             <section class="panel-section">
-              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg> Historique des Infractions</h3>
-              <p class="info-text">Toutes les amendes enregistrées par la kensatsu, les plus récentes en premier.</p>
-              <div class="form-grid">
-                <input type="text" id="hist-search" placeholder="Rechercher par ninja, code ou libellé d'article..." maxlength="60" autocomplete="off">
-                <div class="search-filters">
-                  <select id="hist-statut"><option value="">Toutes</option><option value="impaye">Impayées</option><option value="paye">Payées</option></select>
-                  <select id="hist-categorie"><option value="">Toutes catégories</option><option value="mineur">Délits mineurs</option><option value="majeur">Délits majeurs</option><option value="crime">Crimes</option></select>
-                </div>
-              </div>
-              <div class="list-box">
-                <ul id="historique-list"></ul>
-              </div>
-            </section>
-          </div>
-
-          <!-- GROUPE CODE PENAL -->
-          <div class="group-panel" data-group="code-penal">
-            <section class="panel-section">
-              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg> Code Pénal de Sunagakure</h3>
-              <p class="info-text">Barème officiel. Récidive sous 1 an : +20% (1<sup>ère</sup>) / +40% (2<sup>e</sup>). Circonstance aggravante (Haut Commandement / agents) : amende ×2.</p>
-              <div id="code-penal-tables" class="code-table-wrap"></div>
-            </section>
-          </div>
-
-          <!-- GROUPE DOSSIERS D'ENQUETE -->
-          <div class="group-panel" data-group="dossiers">
-            <section class="panel-section">
-              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/></svg> Dossiers d'enquête</h3>
-              <p class="info-text">Réservé aux agents spécialisés en enquête. Indépendant des amendes/casiers.</p>
-              <form id="dossier-form" class="form-grid">
-                <input type="text" id="dossier-titre" placeholder="Titre du dossier" maxlength="120" required>
-                <input type="text" id="dossier-ninja" placeholder="Ninja concerné (optionnel)" maxlength="80">
-                <textarea id="dossier-description" placeholder="Description / éléments de l'enquête" rows="3"></textarea>
-                <select id="dossier-statut">
-                  <option value="ouvert">Ouvert</option>
-                  <option value="en_cours">En cours</option>
-                  <option value="clos">Clos</option>
-                </select>
-                <button type="submit" class="btn-primary">Créer le dossier</button>
-              </form>
-              <div class="list-box">
-                <h4>Dossiers ouverts</h4>
-                <ul id="dossiers-list" class="dossiers-grid"></ul>
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Tableau des Permissions</h3>
+              <p class="info-text">Attribue chaque action par grade. Le grade <strong>Gérant</strong> a toujours accès à tout — non modifiable, pour ne jamais te bloquer l'accès à la gérance par erreur.</p>
+              <div class="table-wrapper">
+                <table class="data-table" id="permissions-table">
+                  <thead><tr id="permissions-table-head"></tr></thead>
+                  <tbody id="permissions-table-body"></tbody>
+                </table>
               </div>
             </section>
           </div>
@@ -260,101 +209,7 @@
     </div>
   </div>
 
-  <!-- Modal Casier / Ajout d'infraction -->
-  <div id="casier-modal-overlay" class="modal-overlay hidden">
-    <div class="modal casier-modal">
-      <div class="dossier-head">
-        <div class="casier-photo-wrap" id="casier-photo-wrap" title="Cliquer pour ajouter/agrandir une photo">
-          <img id="casier-photo-img" class="casier-photo hidden" alt="Photo du ninja">
-          <div id="casier-photo-hint" class="casier-photo-hint">Cliquer ou coller (Ctrl+V)</div>
-        </div>
-        <input type="file" id="photo-file-input" accept="image/*" class="hidden">
-        <div>
-          <div class="infraction-titre" id="casier-nom"></div>
-          <div class="infraction-meta" id="casier-meta"></div>
-        </div>
-      </div>
-
-      <div class="list-box" style="margin-top:12px;">
-        <h4>Casier judiciaire</h4>
-        <ul id="infractions-list"></ul>
-      </div>
-
-      <form id="infraction-form" class="form-grid" style="margin-top:16px;">
-        <div class="article-search-wrap">
-          <svg class="article-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input type="text" id="inf-article-search" placeholder="Rechercher un article (nom ou code, ex: vol, 2.5, insulte)..." autocomplete="off">
-        </div>
-        <ul id="inf-article-results" class="search-results hidden"></ul>
-        <div class="info-text" style="margin:-4px 0 0;text-align:center;">— ou choisir dans la liste —</div>
-        <select id="inf-categorie">
-          <option value="">Choisir une catégorie...</option>
-          <option value="mineur">Délits mineurs</option>
-          <option value="majeur">Délits majeurs</option>
-          <option value="crime">Crimes</option>
-        </select>
-        <select id="inf-article" disabled>
-          <option value="">Choisir un article...</option>
-        </select>
-        <div id="article-preview" class="article-preview hidden"></div>
-        <div id="recidive-alert" class="recidive-alert hidden"></div>
-        <label class="form-check"><input type="checkbox" id="inf-aggravante"> Circonstance aggravante (Haut Commandement / agents) — amende ×2</label>
-        <div id="montant-total" class="montant-total hidden"></div>
-        <textarea id="inf-commentaire" placeholder="Commentaire / contexte (optionnel)" rows="2" maxlength="300"></textarea>
-        <button type="submit" class="btn-primary">Enregistrer l'infraction</button>
-        <p id="infraction-status" class="error"></p>
-      </form>
-
-      <div class="modal-actions">
-        <button type="button" id="casier-modal-close" class="btn-sm">Fermer</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Dossier d'enquête -->
-  <div id="dossier-modal-overlay" class="modal-overlay hidden">
-    <div class="modal casier-modal">
-      <div class="dossier-head">
-        <div>
-          <div class="infraction-titre" id="dossier-modal-titre"></div>
-          <div class="infraction-meta" id="dossier-modal-meta"></div>
-        </div>
-        <select id="dossier-modal-statut" style="margin-left:auto;">
-          <option value="ouvert">Ouvert</option>
-          <option value="en_cours">En cours</option>
-          <option value="clos">Clos</option>
-        </select>
-      </div>
-
-      <p id="dossier-modal-description" class="info-text" style="margin-top:12px;"></p>
-
-      <div class="list-box" style="margin-top:6px;">
-        <h4>Preuves photo</h4>
-        <div class="dossier-gallery" id="dossier-modal-gallery"></div>
-      </div>
-
-      <div class="list-box">
-        <h4>Notes d'enquête</h4>
-        <ul id="dossier-notes-list"></ul>
-        <form id="dossier-note-form" class="form-grid" style="margin-top:10px;">
-          <textarea id="dossier-note-contenu" placeholder="Ajouter une note d'enquête..." rows="2" maxlength="500" required></textarea>
-          <button type="submit" class="btn-primary">Ajouter la note</button>
-        </form>
-      </div>
-
-      <div class="modal-actions">
-        <button type="button" id="dossier-delete-btn" class="btn-delete-inf" style="margin-top:0;">Supprimer le dossier</button>
-        <button type="button" id="dossier-modal-close" class="btn-sm">Fermer</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Zoom photo -->
-  <div id="photo-zoom-overlay" class="modal-overlay hidden">
-    <img id="photo-zoom-img" class="photo-zoom-img" alt="Photo agrandie">
-  </div>
-
   <script src="common.js?v=25"></script>
-  <script src="app.js?v=25"></script>
+  <script src="admin.js?v=25"></script>
 </body>
 </html>
