@@ -2,6 +2,7 @@
 // app.js — Kensatsu de Sunagakure (espace agent)
 // =====================================================================
 
+const ZENKAI_API = 'https://db.builtbyloris.dev';
 
 let currentUser = null;
 let clockInterval = null;
@@ -36,8 +37,6 @@ function openCasier(charKey, nom, metaText) {
   if (typeof loadCasierPhoto === 'function') loadCasierPhoto(charKey);
   if (typeof loadInfractionsCasier === 'function') loadInfractionsCasier(charKey);
 }
-
-const ZENKAI_API = 'https://db.builtbyloris.dev';
 
 const RANK_ORDER = [
   'apprentis_genin', 'genin', 'genin confirme', 'chunin', 'chunin confirme',
@@ -107,9 +106,7 @@ function can(action) {
   return !!(currentPermissions && currentPermissions[action]);
 }
 
-const loginThrottle = typeof makeLoginThrottle === 'function' 
-  ? makeLoginThrottle('kensatsu_login_throttle') 
-  : { isLocked: () => false, remainingSeconds: () => 0, registerFailure: () => {}, registerSuccess: () => {} };
+const loginThrottle = makeLoginThrottle('kensatsu_login_throttle');
 
 function isServiceOpen() {
   const now = new Date();
@@ -222,7 +219,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
 
     loginThrottle.registerSuccess();
     currentUser = users[0];
-    saveSession(APP_SESSION_KEY, currentUser);
+    saveSession(SESSION_KEY, currentUser);
     await logActivite('connexion', 'Connexion au service');
     showDashboard();
   } catch (err) {
@@ -263,6 +260,7 @@ function showGroup(name) {
   if (name === 'service') loadServiceList();
   if (name === 'plaintes' && typeof loadPlaintes === 'function') loadPlaintes();
 }
+
 document.querySelectorAll('.snav').forEach(b => {
   b.addEventListener('click', () => showGroup(b.dataset.group));
 });
@@ -271,7 +269,7 @@ document.getElementById('logout-btn').addEventListener('click', async () => {
   if (enPoste) await quitterPoste();
   await logActivite('deconnexion', 'Déconnexion du service');
   currentUser = null;
-  clearSession(APP_SESSION_KEY);
+  clearSession(SESSION_KEY);
   clearInterval(clockInterval);
   document.getElementById('dashboard-screen').classList.add('hidden');
   document.getElementById('auth-screen').classList.remove('hidden');
@@ -387,9 +385,8 @@ async function loadServiceList() {
   }
 }
 
-// Restauration de session persistante
 (async function restoreSession() {
-  const saved = loadSession(APP_SESSION_KEY);
+  const saved = loadSession(SESSION_KEY);
   if (saved) {
     try {
       const check = await supaGet('agents', `id=eq.${saved.id}&select=id,actif,role,specialisations,prenom,nom`);
@@ -397,7 +394,7 @@ async function loadServiceList() {
         currentUser = { ...saved, ...check[0] };
         showDashboard();
       } else {
-        clearSession(APP_SESSION_KEY);
+        clearSession(SESSION_KEY);
       }
     } catch (e) {
       currentUser = saved;
@@ -592,7 +589,6 @@ function renderRegistre() {
   });
 }
 
-// Fermeture de la modale Casier
 const casierCloseBtn = document.getElementById('casier-modal-close');
 if (casierCloseBtn) {
   casierCloseBtn.addEventListener('click', () => {
