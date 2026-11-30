@@ -34,9 +34,7 @@ function hasSpecialisation(spec) {
   return !!(currentUser && Array.isArray(currentUser.specialisations) && currentUser.specialisations.includes(spec));
 }
 
-// ── Permissions configurables par grade (le gérant a toujours tout,
-// ce qui n'est jamais modifiable, même si la table permissions dit
-// le contraire ou est absente/inaccessible) ──
+// ── Permissions configurables par grade ──
 let currentPermissions = null;
 const PERMISSION_DEFAULTS = {
   emettre_amende: true,
@@ -848,7 +846,7 @@ function renderNinjaResults(chars, isBrowse) {
   }
 }
 
-// --- Ouverture d'un casier judiciaire (Fonction manquante ajoutée ici) ---
+// --- Ouverture d'un casier judiciaire ---
 async function openCasier(charKey, nomNinja, metaNinja) {
   const groupPanel = document.querySelector('.group-panel[data-group="registre"]');
   if (!groupPanel) {
