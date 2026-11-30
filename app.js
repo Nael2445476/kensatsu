@@ -15,7 +15,6 @@ async function logActivite(actionType, description) {
   }
 }
 
-// Fonction globale pour ouvrir le casier en affichant le nom du ninja
 function openCasier(charKey, nom, metaText) {
   selectedNinjaKey = charKey;
   selectedNinjaNom = nom;
@@ -31,7 +30,7 @@ function openCasier(charKey, nom, metaText) {
   if (typeof loadInfractionsCasier === 'function') loadInfractionsCasier(charKey);
 }
 
-const SESSION_KEY = 'kensatsu_session';
+const SESSION_KEY = 'kensatsu_persistent_session';
 const ZENKAI_API = 'https://db.builtbyloris.dev';
 
 const RANK_ORDER = [
@@ -93,12 +92,8 @@ async function loadPermissions() {
 
 async function loadArticlesCache() {
   try {
-    const rows = await supaGet('articles_code_penal', 'select=*');
-    articlesCache = rows || [];
-  } catch (e) {
-    console.error("Erreur lors du chargement des articles du code pénal :", e);
-    articlesCache = [];
-  }
+    articlesCache = await supaGet('articles_code_penal', 'select=*&order=ordre.asc');
+  } catch (e) { console.error(e); }
 }
 
 function can(action) {
@@ -119,28 +114,33 @@ function isServiceOpen() {
 }
 
 function updateClock() {
-  document.getElementById('clock').textContent =
-    new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const clockEl = document.getElementById('clock');
+  if (clockEl) {
+    clockEl.textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
 
   const open = isServiceOpen();
   const statusCard = document.getElementById('server-status');
+  if (!statusCard) return;
   const indicator = statusCard.querySelector('.status-indicator');
   const text = statusCard.querySelector('span:last-child');
 
   if (open) {
-    indicator.className = 'status-indicator online';
-    text.textContent = 'La kensatsu est ouverte — Service actif';
+    if (indicator) indicator.className = 'status-indicator online';
+    if (text) text.textContent = 'La kensatsu est ouverte — Service actif';
   } else {
-    indicator.className = 'status-indicator offline';
-    text.textContent = 'Le village est endormi — Hors horaires de service';
+    if (indicator) indicator.className = 'status-indicator offline';
+    if (text) text.textContent = 'Le village est endormi — Hors horaires de service';
   }
 
   const btnService = document.getElementById('btn-service');
-  if (open && currentUser) {
-    btnService.disabled = false;
-  } else {
-    if (!enPoste) btnService.disabled = true;
-    if (enPoste && !open) quitterPoste();
+  if (btnService) {
+    if (open && currentUser) {
+      btnService.disabled = false;
+    } else {
+      if (!enPoste) btnService.disabled = true;
+      if (enPoste && !open) quitterPoste();
+    }
   }
 }
 
@@ -310,6 +310,7 @@ async function checkExistingPoste() {
 function updatePosteUI() {
   const btn = document.getElementById('btn-service');
   const badge = document.getElementById('service-badge');
+  if (!btn || !badge) return;
   if (enPoste) {
     btn.textContent = 'Quitter son service';
     btn.classList.add('en-poste');
@@ -382,6 +383,25 @@ async function loadServiceList() {
   }
 }
 
+// Restauration de session persistante
+(async function restoreSession() {
+  const saved = loadSession(SESSION_KEY);
+  if (saved) {
+    try {
+      const check = await supaGet('agents', `id=eq.${saved.id}&select=id,actif,role,specialisations,prenom,nom`);
+      if (check.length > 0 && check[0].actif !== false) {
+        currentUser = { ...saved, ...check[0] };
+        showDashboard();
+      } else {
+        clearSession(SESSION_KEY);
+      }
+    } catch (e) {
+      currentUser = saved;
+      showDashboard();
+    }
+  }
+})();
+
 let ninjaSearchTimer = null;
 let browseChars = [];
 let browsePage = 0;
@@ -398,6 +418,7 @@ async function loadNinjaFilters() {
     const d = body.data || {};
     const rankSel = document.getElementById('filter-rank');
     const divSel = document.getElementById('filter-division');
+    if (!rankSel || !divSel) return;
     const counts = {};
     (d.ranks || []).forEach(r => { counts[r.value] = r.count; });
     const known = RANK_ORDER.filter(v => counts[v] != null);
@@ -420,9 +441,12 @@ async function loadBrowsePage(reset) {
   const seq = ++browseSeq;
   browseLoading = true;
   try {
-    const q = document.getElementById('ninja-search').value.trim();
-    const rank = document.getElementById('filter-rank').value;
-    const division = document.getElementById('filter-division').value;
+    const searchInput = document.getElementById('ninja-search');
+    const rankSelect = document.getElementById('filter-rank');
+    const divSelect = document.getElementById('filter-division');
+    const q = searchInput ? searchInput.value.trim() : '';
+    const rank = rankSelect ? rankSelect.value : '';
+    const division = divSelect ? divSelect.value : '';
     let url = `${ZENKAI_API}/api/characters?sort=name&order=asc&limit=50&page=${browsePage + 1}`;
     if (q.length >= 2) url += `&search=${encodeURIComponent(q)}`;
     if (rank) url += `&rank=${encodeURIComponent(rank)}`;
@@ -439,7 +463,8 @@ async function loadBrowsePage(reset) {
   } catch (e) {
     if (seq !== browseSeq) return;
     console.error(e);
-    document.getElementById('ninja-results').innerHTML = '<li class="search-result-empty">API Zenkai injoignable</li>';
+    const resultsEl = document.getElementById('ninja-results');
+    if (resultsEl) resultsEl.innerHTML = '<li class="search-result-empty">API Zenkai injoignable</li>';
   } finally {
     if (seq === browseSeq) browseLoading = false;
   }
@@ -451,15 +476,21 @@ document.querySelectorAll('.snav[data-group="casiers"]').forEach(btn => {
   });
 });
 
-document.getElementById('ninja-search').addEventListener('input', () => {
-  clearTimeout(ninjaSearchTimer);
-  ninjaSearchTimer = setTimeout(() => loadBrowsePage(true), 300);
-});
-document.getElementById('filter-rank').addEventListener('change', () => loadBrowsePage(true));
-document.getElementById('filter-division').addEventListener('change', () => loadBrowsePage(true));
+const ninjaSearchEl = document.getElementById('ninja-search');
+if (ninjaSearchEl) {
+  ninjaSearchEl.addEventListener('input', () => {
+    clearTimeout(ninjaSearchTimer);
+    ninjaSearchTimer = setTimeout(() => loadBrowsePage(true), 300);
+  });
+}
+const filterRankEl = document.getElementById('filter-rank');
+if (filterRankEl) filterRankEl.addEventListener('change', () => loadBrowsePage(true));
+const filterDivEl = document.getElementById('filter-division');
+if (filterDivEl) filterDivEl.addEventListener('change', () => loadBrowsePage(true));
 
 function renderNinjaResults(chars, isBrowse) {
   const ul = document.getElementById('ninja-results');
+  if (!ul) return;
   ul.innerHTML = '';
   if (chars.length === 0) {
     ul.innerHTML = '<li class="search-result-empty">Aucun ninja trouvé</li>';
@@ -485,12 +516,16 @@ function renderNinjaResults(chars, isBrowse) {
 
 let registreCache = null;
 
-document.getElementById('registre-search').addEventListener('input', () => renderRegistre());
-document.getElementById('registre-statut').addEventListener('change', () => renderRegistre());
-document.getElementById('registre-tri').addEventListener('change', () => renderRegistre());
+const regSearchEl = document.getElementById('registre-search');
+if (regSearchEl) regSearchEl.addEventListener('input', () => renderRegistre());
+const regStatutEl = document.getElementById('registre-statut');
+if (regStatutEl) regStatutEl.addEventListener('change', () => renderRegistre());
+const regTriEl = document.getElementById('registre-tri');
+if (regTriEl) regTriEl.addEventListener('change', () => renderRegistre());
 
 async function loadRegistreCasiers() {
   const ul = document.getElementById('registre-list');
+  if (!ul) return;
   ul.innerHTML = '<li class="list-empty">Chargement...</li>';
   try {
     const rows = await supaGet('infractions', 'select=ninja_char_key,ninja_nom,montant,paye,created_at&order=created_at.desc&limit=1000');
@@ -510,10 +545,14 @@ async function loadRegistreCasiers() {
 
 function renderRegistre() {
   const ul = document.getElementById('registre-list');
-  if (!registreCache) return;
-  const search = document.getElementById('registre-search').value.trim().toLowerCase();
-  const statut = document.getElementById('registre-statut').value;
-  const tri = document.getElementById('registre-tri').value;
+  if (!ul || !registreCache) return;
+  const searchEl = document.getElementById('registre-search');
+  const statutEl = document.getElementById('registre-statut');
+  const triEl = document.getElementById('registre-tri');
+
+  const search = searchEl ? searchEl.value.trim().toLowerCase() : '';
+  const statut = statutEl ? statutEl.value : '';
+  const tri = triEl ? triEl.value : '';
 
   let list = registreCache.slice();
   if (search) list = list.filter(info => info.nom.toLowerCase().includes(search));
