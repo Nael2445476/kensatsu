@@ -7,8 +7,8 @@
 // de sécurité de ce modèle (clé publique Supabase + RPC).
 // =====================================================================
 
-const SUPABASE_URL = 'https://hvumajktloocqtoedvkg.supabase.co/rest/v1';
-const SUPABASE_KEY = 'sb_publishable_sp55jxKjedJXmPgoZDqJzw_mp5I3Q0o';
+const SUPABASE_URL = 'https://dmngeqhefpwnmvvsyffx.supabase.co/rest/v1';
+const SUPABASE_KEY = 'sb_publishable_bMFQhMTsh7N3xs8UoQLgTw_0g0T-ZHS';
 
 const SUPA_HEADERS = {
   'apikey': SUPABASE_KEY,
