@@ -63,6 +63,30 @@ function can(action) {
   return !!(currentPermissions && currentPermissions[action]);
 }
 
+// --- Journal d'activité ---
+const ACTION_LABELS = {
+  'connexion': 'Connexion à la gérance',
+  'agent.role_change': 'Changement de rôle',
+  'agent.specialisation': 'Spécialisation enquêteur',
+  'agent.statut': 'Activation / désactivation',
+  'agent.suppression': 'Suppression d\'agent',
+  'permission.modification': 'Modification d\'une permission',
+  'service.ajout_force': 'Mise en service forcée',
+  'service.retrait_force': 'Retrait de service forcé',
+  'service.modification': 'Correction d\'un service',
+  'service.suppression': 'Suppression d\'un service'
+};
+
+function logAdmin(action, cible, details) {
+  return recordLog(action, {
+    acteurId: currentUser ? currentUser.id : null,
+    acteurNom: currentUser ? `${currentUser.prenom} ${currentUser.nom}` : 'Inconnu',
+    acteurRole: currentUser ? currentUser.role : null,
+    cible,
+    details
+  });
+}
+
 function agentChip(prenom, nom) {
   const initiale = (prenom || '?').charAt(0).toUpperCase();
   return `<span class="agent-chip"><span class="agent-avatar">${escapeHtml(initiale)}</span>${escapeHtml(prenom)} ${escapeHtml(nom)}</span>`;
@@ -103,6 +127,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     loginThrottle.registerSuccess();
     currentUser = users[0];
     saveSession(SESSION_KEY, currentUser);
+    logAdmin('connexion', null);
     showAdmin();
   } catch (err) {
     errEl.textContent = 'Erreur de connexion au registre.';
@@ -125,6 +150,7 @@ function showAdmin() {
   loadCompta();
   loadServiceHistorique();
   loadPermissionsTable();
+  loadLogs();
 }
 
 document.querySelectorAll('.snav').forEach(b => {
@@ -206,8 +232,12 @@ async function loadAgents() {
       sel.addEventListener('change', async () => {
         const id = sel.dataset.id;
         const role = sel.value;
+        const agent = agentsList.find(x => x.id === id);
+        const nomAgent = agent ? `${agent.prenom} ${agent.nom}` : id;
         try {
+          const ancienRole = agent ? agent.role : null;
           await supaPatch('agents', `id=eq.${id}`, { role }, true);
+          logAdmin('agent.role_change', nomAgent, { ancien: ancienRole, nouveau: role });
           if (currentUser && id === currentUser.id) {
             currentUser.role = role;
             saveSession(SESSION_KEY, currentUser);
@@ -220,8 +250,11 @@ async function loadAgents() {
     tbody.querySelectorAll('.specialisation-check').forEach(chk => {
       chk.addEventListener('change', async () => {
         const id = chk.dataset.id;
+        const agent = agentsList.find(x => x.id === id);
+        const nomAgent = agent ? `${agent.prenom} ${agent.nom}` : id;
         try {
           await supaPatch('agents', `id=eq.${id}`, { specialisations: chk.checked ? ['enquete'] : [] }, true);
+          logAdmin('agent.specialisation', nomAgent, { enqueteur: chk.checked });
         } catch (e) { console.error(e); }
       });
     });
@@ -230,8 +263,11 @@ async function loadAgents() {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.id;
         const nowActif = btn.dataset.actif === 'true';
+        const agent = agentsList.find(x => x.id === id);
+        const nomAgent = agent ? `${agent.prenom} ${agent.nom}` : id;
         try {
           await supaPatch('agents', `id=eq.${id}`, { actif: !nowActif }, true);
+          logAdmin('agent.statut', nomAgent, { actif: !nowActif });
           loadAgents();
         } catch (e) { console.error(e); }
       });
@@ -243,6 +279,7 @@ async function loadAgents() {
         if (!confirm(`Supprimer définitivement l'agent ${btn.dataset.nom} ? Ses amendes déjà émises seront conservées (sans agent associé).`)) return;
         try {
           await supaDelete('agents', `id=eq.${id}`);
+          logAdmin('agent.suppression', btn.dataset.nom);
           loadAgents();
           loadStats();
         } catch (e) { console.error(e); }
@@ -255,7 +292,7 @@ async function loadAgents() {
 async function populateAgentSelects() {
   try {
     const agentsList = await supaGet('agents', 'select=id,nom,prenom&order=nom.asc,prenom.asc');
-    ['compta-agent', 'service-agent'].forEach(id => {
+    ['compta-agent', 'service-agent', 'log-agent'].forEach(id => {
       const sel = document.getElementById(id);
       sel.innerHTML = '<option value="all">Tous</option>';
       agentsList.forEach(a => {
@@ -431,8 +468,8 @@ async function loadPostesGestion() {
         <td>${enPoste ? '<span class="badge-actif en-cours">En service</span>' : '<span class="badge-actif termine">Hors service</span>'}</td>
         <td>${depuis}</td>
         <td>${enPoste
-          ? `<button class="btn-action retirer-poste" data-poste-id="${poste.id}">Retirer du service</button>`
-          : `<button class="btn-action mettre-poste" data-agent-id="${a.id}">Mettre en service</button>`}</td>`;
+          ? `<button class="btn-action retirer-poste" data-poste-id="${poste.id}" data-nom="${escapeHtml(a.prenom)} ${escapeHtml(a.nom)}">Retirer du service</button>`
+          : `<button class="btn-action mettre-poste" data-agent-id="${a.id}" data-nom="${escapeHtml(a.prenom)} ${escapeHtml(a.nom)}">Mettre en service</button>`}</td>`;
       tbody.appendChild(tr);
     });
 
@@ -441,6 +478,7 @@ async function loadPostesGestion() {
         btn.disabled = true;
         try {
           await supaPatch('postes', `id=eq.${btn.dataset.posteId}`, { actif: false, fin: new Date().toISOString(), force_par: currentUser.id }, true);
+          logAdmin('service.retrait_force', btn.dataset.nom);
           await loadServiceHistorique();
         } catch (e) { console.error(e); btn.disabled = false; }
       });
@@ -451,6 +489,7 @@ async function loadPostesGestion() {
         btn.disabled = true;
         try {
           await supaPost('postes', { agent_id: btn.dataset.agentId, debut: new Date().toISOString(), actif: true, force_par: currentUser.id }, true);
+          logAdmin('service.ajout_force', btn.dataset.nom);
           await loadServiceHistorique();
         } catch (e) { console.error(e); btn.disabled = false; }
       });
@@ -545,6 +584,8 @@ function renderServiceDetail() {
       const nouveauDebut = new Date(debutVal);
       const nouveauFin = finVal ? new Date(finVal) : null;
       if (nouveauFin && nouveauFin <= nouveauDebut) { alert('La fin doit être après le début.'); return; }
+      const posteOriginal = serviceDetailCache.find(p => p.id === btn.dataset.id);
+      const nomAgentEdit = posteOriginal && posteOriginal.agents ? `${posteOriginal.agents.prenom} ${posteOriginal.agents.nom}` : btn.dataset.id;
       btn.disabled = true;
       try {
         await supaPatch('postes', `id=eq.${btn.dataset.id}`, {
@@ -552,6 +593,7 @@ function renderServiceDetail() {
           fin: nouveauFin ? nouveauFin.toISOString() : null,
           actif: !nouveauFin
         }, true);
+        logAdmin('service.modification', nomAgentEdit, { debut: nouveauDebut.toISOString(), fin: nouveauFin ? nouveauFin.toISOString() : null });
         await loadServiceHistorique();
       } catch (e) { console.error(e); alert('Erreur lors de la modification du service.'); btn.disabled = false; }
     });
@@ -562,6 +604,7 @@ function renderServiceDetail() {
       btn.disabled = true;
       try {
         await supaDelete('postes', `id=eq.${btn.dataset.id}`);
+        logAdmin('service.suppression', btn.dataset.nom, { duree: btn.dataset.duree });
         await loadServiceHistorique();
       } catch (e) { console.error(e); btn.disabled = false; }
     });
@@ -617,6 +660,7 @@ async function loadPermissionsTable() {
       const allowed = sel.value === 'true';
       try {
         await supaUpsert('permissions', { role, action, allowed }, '?on_conflict=role,action');
+        logAdmin('permission.modification', ROLE_LABELS[role] || role, { action, allowed });
         if (currentUser && role === currentUser.role) await loadMyPermissions();
       } catch (e) {
         console.error(e);
@@ -624,6 +668,61 @@ async function loadPermissionsTable() {
       }
     });
   });
+}
+
+// --- Journal (affichage, table "logs") ---
+document.getElementById('log-refresh').addEventListener('click', () => loadLogs());
+
+function populateLogTypeSelect() {
+  const sel = document.getElementById('log-type');
+  if (sel.options.length > 1) return; // déjà rempli
+  Object.entries(ACTION_LABELS).forEach(([key, label]) => {
+    sel.insertAdjacentHTML('beforeend', `<option value="${key}">${escapeHtml(label)}</option>`);
+  });
+}
+
+async function loadLogs() {
+  const tbody = document.getElementById('logs-body');
+  const hint = document.getElementById('logs-missing-hint');
+  if (!tbody) return;
+  populateLogTypeSelect();
+  hint.style.display = 'none';
+
+  try {
+    const { start, end } = getPeriodRange(document.getElementById('log-periode').value);
+    const agentFilter = document.getElementById('log-agent').value;
+    const typeFilter = document.getElementById('log-type').value;
+
+    let query = 'select=*&order=created_at.desc&limit=200';
+    if (start) query += `&created_at=gte.${start.toISOString()}`;
+    if (end) query += `&created_at=lt.${end.toISOString()}`;
+    if (agentFilter !== 'all') query += `&acteur_id=eq.${agentFilter}`;
+    if (typeFilter !== 'all') query += `&action=eq.${typeFilter}`;
+
+    const rows = await supaGet('logs', query);
+    tbody.innerHTML = '';
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-row">Aucune entrée sur cette période</td></tr>';
+      return;
+    }
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      const date = new Date(r.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const label = ACTION_LABELS[r.action] || r.action;
+      const details = r.details ? `<code style="font-size:.85em;">${escapeHtml(JSON.stringify(r.details))}</code>` : '—';
+      tr.innerHTML = `
+        <td>${date}</td>
+        <td>${escapeHtml(r.acteur_nom)}${r.acteur_role ? ` <span class="role-badge ${r.acteur_role}" style="margin-left:4px;">${ROLE_LABELS[r.acteur_role] || r.acteur_role}</span>` : ''}</td>
+        <td>${escapeHtml(label)}</td>
+        <td>${escapeHtml(r.cible || '—')}</td>
+        <td>${details}</td>`;
+      tbody.appendChild(tr);
+    });
+  } catch (e) {
+    console.error(e);
+    tbody.innerHTML = '';
+    hint.style.display = 'block';
+  }
 }
 
 initThemeToggle();
