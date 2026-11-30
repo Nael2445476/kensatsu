@@ -125,12 +125,14 @@ function showAdmin() {
   loadCompta();
   loadServiceHistorique();
   loadPermissionsTable();
+  loadGeranceLogs();
 }
 
 document.querySelectorAll('.snav').forEach(b => {
   b.addEventListener('click', () => {
     document.querySelectorAll('.group-panel').forEach(p => p.classList.toggle('active', p.dataset.group === b.dataset.group));
     document.querySelectorAll('.snav').forEach(x => x.classList.toggle('active', x === b));
+    if (b.dataset.group === 'gerance-logs') loadGeranceLogs();
   });
 });
 
@@ -624,6 +626,40 @@ async function loadPermissionsTable() {
       }
     });
   });
+}
+
+// --- Journal d'activité (Gérance) ---
+async function loadGeranceLogs() {
+  const tbody = document.getElementById('gerance-logs-body');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="4" class="list-empty">Chargement...</td></tr>';
+  try {
+    const rows = await supaGet('activite_logs', 'select=*,agents(nom,prenom)&order=created_at.desc&limit=100');
+    tbody.innerHTML = '';
+    if (!rows || rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" class="list-empty">Aucun journal d\'activité enregistré</td></tr>';
+      return;
+    }
+    rows.forEach(log => {
+      const tr = document.createElement('tr');
+      const date = new Date(log.created_at).toLocaleString('fr-FR', { 
+        day: '2-digit', month: '2-digit', year: 'numeric', 
+        hour: '2-digit', minute: '2-digit', second: '2-digit' 
+      });
+      const agentNom = log.agents ? `${log.agents.prenom} ${log.agents.nom}` : 'Agent inconnu';
+      
+      tr.innerHTML = `
+        <td style="white-space: nowrap;">${date}</td>
+        <td><strong>${escapeHtml(agentNom)}</strong></td>
+        <td><span class="tag tag-${log.action_type}">${escapeHtml(log.action_type)}</span></td>
+        <td>${escapeHtml(log.description)}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  } catch (e) {
+    console.error(e);
+    tbody.innerHTML = '<tr><td colspan="4" class="list-empty">Erreur de chargement du journal d\'activité</td></tr>';
+  }
 }
 
 initThemeToggle();
