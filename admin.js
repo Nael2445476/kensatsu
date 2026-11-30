@@ -3,7 +3,7 @@
 // Dépend de common.js.
 // =====================================================================
 
-const SESSION_KEY = 'kensatsu_persistent_session';
+const SESSION_KEY = 'kensatsu_session';
 const ROLE_ORDER = ['gardien_provisoire', 'gardien_confirme', 'sergent', 'lieutenant', 'capitaine', 'commandant', 'co_gerant', 'gerant'];
 const ROLE_LABELS = {
   gardien_provisoire: 'Gardien provisoire',
@@ -30,6 +30,8 @@ const PERMISSION_DEFAULTS = {
   acces_dossiers: false, acces_gerance: false, gerer_agents: false
 };
 
+// Vérifie l'accès gérance pour un rôle donné, avec repli sur l'ancien
+// modèle figé (co_gerant/gerant) si la table permissions est absente.
 async function checkAccesGerance(role) {
   if (role === 'gerant') return true;
   try {
@@ -56,7 +58,6 @@ async function loadMyPermissions() {
     currentPermissions = fallback;
   }
 }
-
 function can(action) {
   if (currentUser && currentUser.role === 'gerant') return true;
   return !!(currentPermissions && currentPermissions[action]);
@@ -124,14 +125,12 @@ function showAdmin() {
   loadCompta();
   loadServiceHistorique();
   loadPermissionsTable();
-  loadGeranceLogs();
 }
 
 document.querySelectorAll('.snav').forEach(b => {
   b.addEventListener('click', () => {
     document.querySelectorAll('.group-panel').forEach(p => p.classList.toggle('active', p.dataset.group === b.dataset.group));
     document.querySelectorAll('.snav').forEach(x => x.classList.toggle('active', x === b));
-    if (b.dataset.group === 'gerance-logs') loadGeranceLogs();
   });
 });
 
@@ -145,10 +144,7 @@ document.getElementById('logout-btn').addEventListener('click', () => {
 
 (async function restoreSession() {
   const saved = loadSession(SESSION_KEY);
-  if (saved && (await checkAccesGerance(saved.role))) { 
-    currentUser = saved; 
-    showAdmin(); 
-  }
+  if (saved && (await checkAccesGerance(saved.role))) { currentUser = saved; showAdmin(); }
 })();
 
 // --- Statistiques ---
@@ -186,7 +182,6 @@ async function loadAgents() {
   try {
     const agentsList = await supaGet('agents', 'select=id,nom,prenom,role,specialisations,actif&order=nom.asc,prenom.asc');
     const tbody = document.getElementById('agents-body');
-    if (!tbody) return;
     tbody.innerHTML = '';
     const editable = can('gerer_agents');
     agentsList.forEach(a => {
@@ -256,13 +251,12 @@ async function loadAgents() {
   } catch (e) { console.error(e); }
 }
 
-// --- Sélecteurs d'agent partagés ---
+// --- Sélecteurs d'agent partagés (Comptabilité / Service) ---
 async function populateAgentSelects() {
   try {
     const agentsList = await supaGet('agents', 'select=id,nom,prenom&order=nom.asc,prenom.asc');
     ['compta-agent', 'service-agent'].forEach(id => {
       const sel = document.getElementById(id);
-      if (!sel) return;
       sel.innerHTML = '<option value="all">Tous</option>';
       agentsList.forEach(a => {
         sel.insertAdjacentHTML('beforeend', `<option value="${a.id}">${escapeHtml(a.prenom)} ${escapeHtml(a.nom)}</option>`);
@@ -277,7 +271,7 @@ function getPeriodRange(period) {
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   if (period === 'today') return { start: startOfDay, end: null };
   if (period === 'week') {
-    const dayIdx = (now.getDay() + 6) % 7;
+    const dayIdx = (now.getDay() + 6) % 7; // lundi = 0
     const start = new Date(startOfDay); start.setDate(start.getDate() - dayIdx);
     return { start, end: null };
   }
@@ -294,17 +288,13 @@ function getPeriodRange(period) {
 }
 
 // --- Comptabilité ---
-const comptaRefreshEl = document.getElementById('compta-refresh');
-if (comptaRefreshEl) comptaRefreshEl.addEventListener('click', () => loadCompta());
+document.getElementById('compta-refresh').addEventListener('click', () => loadCompta());
 
 async function loadCompta() {
   try {
-    const periodeEl = document.getElementById('compta-periode');
-    const agentEl = document.getElementById('compta-agent');
-    const catEl = document.getElementById('compta-categorie');
-    const { start, end } = getPeriodRange(periodeEl ? periodeEl.value : 'week');
-    const agentFilter = agentEl ? agentEl.value : 'all';
-    const categorieFilter = catEl ? catEl.value : '';
+    const { start, end } = getPeriodRange(document.getElementById('compta-periode').value);
+    const agentFilter = document.getElementById('compta-agent').value;
+    const categorieFilter = document.getElementById('compta-categorie').value;
 
     let query = 'select=*,articles_code_penal(categorie),agents(nom,prenom)';
     if (start) query += `&created_at=gte.${start.toISOString()}`;
@@ -316,16 +306,10 @@ async function loadCompta() {
 
     const collecte = rows.filter(r => r.paye).reduce((s, r) => s + r.montant, 0);
     const impaye = rows.filter(r => !r.paye).reduce((s, r) => s + r.montant, 0);
-    
-    const totalEl = document.getElementById('compta-total');
-    const collecteEl = document.getElementById('compta-collecte');
-    const impayeEl = document.getElementById('compta-impaye');
-    const emisEl = document.getElementById('compta-emis');
-
-    if (totalEl) totalEl.textContent = rows.length;
-    if (collecteEl) collecteEl.textContent = formatRyos(collecte);
-    if (impayeEl) impayeEl.textContent = formatRyos(impaye);
-    if (emisEl) emisEl.textContent = formatRyos(collecte + impaye);
+    document.getElementById('compta-total').textContent = rows.length;
+    document.getElementById('compta-collecte').textContent = formatRyos(collecte);
+    document.getElementById('compta-impaye').textContent = formatRyos(impaye);
+    document.getElementById('compta-emis').textContent = formatRyos(collecte + impaye);
 
     const parAgent = {};
     rows.forEach(r => {
@@ -335,19 +319,17 @@ async function loadCompta() {
       if (r.paye) parAgent[key].collecte += r.montant; else parAgent[key].impaye += r.montant;
     });
     const agentsBody = document.getElementById('compta-agents-body');
-    if (agentsBody) {
-      agentsBody.innerHTML = '';
-      Object.values(parAgent).sort((a, b) => (b.collecte + b.impaye) - (a.collecte + a.impaye)).forEach(row => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>${row.agent ? agentChip(row.agent.prenom, row.agent.nom) : 'Agent supprimé'}</td>
-          <td>${row.count}</td>
-          <td>${formatRyos(row.collecte)}</td>
-          <td>${formatRyos(row.impaye)}</td>`;
-        agentsBody.appendChild(tr);
-      });
-      if (Object.keys(parAgent).length === 0) agentsBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-light);">Aucune donnée sur cette période</td></tr>';
-    }
+    agentsBody.innerHTML = '';
+    Object.values(parAgent).sort((a, b) => (b.collecte + b.impaye) - (a.collecte + a.impaye)).forEach(row => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${row.agent ? agentChip(row.agent.prenom, row.agent.nom) : 'Agent supprimé'}</td>
+        <td>${row.count}</td>
+        <td>${formatRyos(row.collecte)}</td>
+        <td>${formatRyos(row.impaye)}</td>`;
+      agentsBody.appendChild(tr);
+    });
+    if (Object.keys(parAgent).length === 0) agentsBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-light);">Aucune donnée sur cette période</td></tr>';
 
     const CAT_LABELS = { mineur: 'Délits mineurs', majeur: 'Délits majeurs', crime: 'Crimes' };
     const parCategorie = {};
@@ -358,25 +340,22 @@ async function loadCompta() {
       if (r.paye) parCategorie[cat].collecte += r.montant; else parCategorie[cat].impaye += r.montant;
     });
     const catBody = document.getElementById('compta-categories-body');
-    if (catBody) {
-      catBody.innerHTML = '';
-      Object.entries(parCategorie).forEach(([cat, row]) => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>${CAT_LABELS[cat] || cat}</td>
-          <td>${row.count}</td>
-          <td>${formatRyos(row.collecte)}</td>
-          <td>${formatRyos(row.impaye)}</td>`;
-        catBody.appendChild(tr);
-      });
-      if (Object.keys(parCategorie).length === 0) catBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-light);">Aucune donnée sur cette période</td></tr>';
-    }
+    catBody.innerHTML = '';
+    Object.entries(parCategorie).forEach(([cat, row]) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${CAT_LABELS[cat] || cat}</td>
+        <td>${row.count}</td>
+        <td>${formatRyos(row.collecte)}</td>
+        <td>${formatRyos(row.impaye)}</td>`;
+      catBody.appendChild(tr);
+    });
+    if (Object.keys(parCategorie).length === 0) catBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-light);">Aucune donnée sur cette période</td></tr>';
   } catch (e) { console.error(e); }
 }
 
 // --- Historique des services ---
-const serviceRefreshEl = document.getElementById('service-refresh');
-if (serviceRefreshEl) serviceRefreshEl.addEventListener('click', () => loadServiceHistorique());
+document.getElementById('service-refresh').addEventListener('click', () => loadServiceHistorique());
 
 function formatDuree(ms) {
   const totalMin = Math.round(ms / 60000);
@@ -387,10 +366,8 @@ function formatDuree(ms) {
 
 async function loadServiceHistorique() {
   try {
-    const periodeEl = document.getElementById('service-periode');
-    const agentEl = document.getElementById('service-agent');
-    const { start, end } = getPeriodRange(periodeEl ? periodeEl.value : 'week');
-    const agentFilter = agentEl ? agentEl.value : 'all';
+    const { start, end } = getPeriodRange(document.getElementById('service-periode').value);
+    const agentFilter = document.getElementById('service-agent').value;
 
     let query = 'select=*,agents!postes_agent_id_fkey(nom,prenom)&order=debut.desc';
     if (start) query += `&debut=gte.${start.toISOString()}`;
@@ -400,14 +377,10 @@ async function loadServiceHistorique() {
     const rows = await supaGet('postes', query);
     const now = Date.now();
 
-    const enCoursEl = document.getElementById('service-en-cours');
-    const totalPostesEl = document.getElementById('service-total-postes');
-    const totalTempsEl = document.getElementById('service-total-temps');
-
-    if (enCoursEl) enCoursEl.textContent = rows.filter(r => r.actif).length;
-    if (totalPostesEl) totalPostesEl.textContent = rows.length;
+    document.getElementById('service-en-cours').textContent = rows.filter(r => r.actif).length;
+    document.getElementById('service-total-postes').textContent = rows.length;
     const totalMs = rows.reduce((s, r) => s + ((r.fin ? new Date(r.fin).getTime() : now) - new Date(r.debut).getTime()), 0);
-    if (totalTempsEl) totalTempsEl.textContent = formatDuree(totalMs);
+    document.getElementById('service-total-temps').textContent = formatDuree(totalMs);
 
     const parAgent = {};
     rows.forEach(r => {
@@ -418,28 +391,26 @@ async function loadServiceHistorique() {
       if (new Date(r.debut) > new Date(parAgent[key].dernier)) parAgent[key].dernier = r.debut;
     });
     const tbody = document.getElementById('service-recap-body');
-    if (tbody) {
-      tbody.innerHTML = '';
-      Object.values(parAgent).sort((a, b) => b.totalMs - a.totalMs).forEach(row => {
-        const tr = document.createElement('tr');
-        const dernierDate = new Date(row.dernier).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-        tr.innerHTML = `
-          <td>${row.agent ? agentChip(row.agent.prenom, row.agent.nom) : 'Agent supprimé'}</td>
-          <td>${row.count}</td>
-          <td>${formatDuree(row.totalMs)}</td>
-          <td>${formatDuree(row.totalMs / row.count)}</td>
-          <td>${dernierDate}</td>`;
-        tbody.appendChild(tr);
-      });
-      if (Object.keys(parAgent).length === 0) tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-light);">Aucun service sur cette période</td></tr>';
-    }
+    tbody.innerHTML = '';
+    Object.values(parAgent).sort((a, b) => b.totalMs - a.totalMs).forEach(row => {
+      const tr = document.createElement('tr');
+      const dernierDate = new Date(row.dernier).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      tr.innerHTML = `
+        <td>${row.agent ? agentChip(row.agent.prenom, row.agent.nom) : 'Agent supprimé'}</td>
+        <td>${row.count}</td>
+        <td>${formatDuree(row.totalMs)}</td>
+        <td>${formatDuree(row.totalMs / row.count)}</td>
+        <td>${dernierDate}</td>`;
+      tbody.appendChild(tr);
+    });
+    if (Object.keys(parAgent).length === 0) tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-light);">Aucun service sur cette période</td></tr>';
   } catch (e) { console.error(e); }
 
   await loadPostesGestion();
   await loadServiceDetail();
 }
 
-// --- Gestion en direct ---
+// --- Gestion en direct (mettre/retirer un agent du service, comme seimei) ---
 async function loadPostesGestion() {
   const tbody = document.getElementById('postes-admin-body');
   if (!tbody) return;
@@ -487,7 +458,7 @@ async function loadPostesGestion() {
   } catch (e) { console.error(e); }
 }
 
-// --- Détail des services ---
+// --- Détail des services (correction début/fin, suppression, comme seimei) ---
 let serviceDetailCache = [];
 let serviceDetailEditingId = null;
 
@@ -500,10 +471,8 @@ async function loadServiceDetail() {
   const tbody = document.getElementById('service-detail-body');
   if (!tbody) return;
   try {
-    const periodeEl = document.getElementById('service-periode');
-    const agentEl = document.getElementById('service-agent');
-    const { start, end } = getPeriodRange(periodeEl ? periodeEl.value : 'week');
-    const agentFilter = agentEl ? agentEl.value : 'all';
+    const { start, end } = getPeriodRange(document.getElementById('service-periode').value);
+    const agentFilter = document.getElementById('service-agent').value;
     let query = 'select=*,agents!postes_agent_id_fkey(nom,prenom)&order=debut.desc&limit=100';
     if (start) query += `&debut=gte.${start.toISOString()}`;
     if (end) query += `&debut=lt.${end.toISOString()}`;
@@ -516,7 +485,6 @@ async function loadServiceDetail() {
 
 function renderServiceDetail() {
   const tbody = document.getElementById('service-detail-body');
-  if (!tbody) return;
   const postes = serviceDetailCache;
   tbody.innerHTML = '';
   if (postes.length === 0) {
@@ -600,11 +568,10 @@ function renderServiceDetail() {
   });
 }
 
-// --- Tableau des permissions ---
+// --- Tableau des permissions (édition par grade) ---
 async function loadPermissionsTable() {
   const head = document.getElementById('permissions-table-head');
   const body = document.getElementById('permissions-table-body');
-  if (!head || !body) return;
   head.innerHTML = '<th>Action</th>' + ROLE_ORDER.map(r => `<th>${ROLE_LABELS[r]}</th>`).join('');
 
   let rows = [];
@@ -622,7 +589,7 @@ async function loadPermissionsTable() {
 
   body.innerHTML = '';
   if (tableMissing) {
-    body.innerHTML = `<tr><td colspan="${ROLE_ORDER.length + 1}" style="color:var(--text-light);">Table "permissions" pas encore créée.</td></tr>`;
+    body.innerHTML = `<tr><td colspan="${ROLE_ORDER.length + 1}" style="color:var(--text-light);">Table "permissions" pas encore créée — exécute db_export/10_migration_permissions.sql. En attendant, l'ancien comportement figé est utilisé (co-gérant/gérant = accès complet).</td></tr>`;
   }
 
   PERMISSION_ACTIONS.forEach(action => {
@@ -653,63 +620,10 @@ async function loadPermissionsTable() {
         if (currentUser && role === currentUser.role) await loadMyPermissions();
       } catch (e) {
         console.error(e);
-        alert('Erreur lors de la mise à jour des permissions.');
+        alert('Erreur : la table "permissions" n\'existe peut-être pas encore. Exécute db_export/10_migration_permissions.sql.');
       }
     });
   });
-}
-
-// --- Journal d'activité (Sécurisé avec anti-blocage garanti) ---
-async function loadGeranceLogs() {
-  const tbody = document.getElementById('gerance-logs-body');
-  if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="4" class="list-empty">Chargement...</td></tr>';
-  
-  // Timeout de sécurité de 3 secondes pour libérer l'affichage si la table met du temps
-  const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve(null), 3000));
-
-  try {
-    const fetchPromise = supaGet('activite_logs', 'select=*&order=created_at.desc&limit=100');
-    const rows = await Promise.race([fetchPromise, timeoutPromise]);
-    
-    let agentsMap = {};
-    try {
-      const agents = await supaGet('agents', 'select=id,nom,prenom');
-      agents.forEach(a => { agentsMap[a.id] = `${a.prenom} ${a.nom}`; });
-    } catch (_) {}
-
-    tbody.innerHTML = '';
-    
-    if (!rows) {
-      tbody.innerHTML = '<tr><td colspan="4" class="list-empty">Délai dépassé ou table activite_logs introuvable. Exécute le script SQL de recréation.</td></tr>';
-      return;
-    }
-
-    if (rows.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="list-empty">Aucun journal d\'activité enregistré</td></tr>';
-      return;
-    }
-    
-    rows.forEach(log => {
-      const tr = document.createElement('tr');
-      const date = log.created_at ? new Date(log.created_at).toLocaleString('fr-FR', { 
-        day: '2-digit', month: '2-digit', year: 'numeric', 
-        hour: '2-digit', minute: '2-digit', second: '2-digit' 
-      }) : '—';
-      const agentNom = agentsMap[log.agent_id] || 'Agent inconnu';
-      
-      tr.innerHTML = `
-        <td style="white-space: nowrap;">${date}</td>
-        <td><strong>${escapeHtml(agentNom)}</strong></td>
-        <td><span class="tag tag-${escapeHtml(log.action_type || 'default')}">${escapeHtml(log.action_type || 'action')}</span></td>
-        <td>${escapeHtml(log.description || '')}</td>
-      `;
-      tbody.appendChild(tr);
-    });
-  } catch (e) {
-    console.error("Erreur critique loadGeranceLogs:", e);
-    tbody.innerHTML = '<tr><td colspan="4" class="list-empty">Erreur de chargement du journal (Vérifie la console F12)</td></tr>';
-  }
 }
 
 initThemeToggle();
