@@ -1,7 +1,18 @@
 // =====================================================================
-// app.js — Kensatsu de Sunagakure (espace agent)
-// Dépend de common.js (chargé avant ce fichier).
+// Système de Logs d'Activité — Kensatsu
 // =====================================================================
+
+async function logActivite(actionType, description) {
+  if (!currentUser || !currentUser.id) return;
+  try {
+    await supaPost('activite_logs', {
+      agent_id: currentUser.id,
+      action_type: actionType,
+      description: description
+    }, true);
+  } catch (e) {
+    console.error("Erreur lors de l'enregistrement du log d'activité :", e);
+  }
 
 const SESSION_KEY = 'kensatsu_session';
 const ZENKAI_API = 'https://db.builtbyloris.dev';
