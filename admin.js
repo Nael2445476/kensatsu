@@ -659,14 +659,18 @@ async function loadPermissionsTable() {
   });
 }
 
-// --- Journal d'activité (Sécurisé anti-blocage) ---
+// --- Journal d'activité (Sécurisé avec anti-blocage garanti) ---
 async function loadGeranceLogs() {
   const tbody = document.getElementById('gerance-logs-body');
   if (!tbody) return;
   tbody.innerHTML = '<tr><td colspan="4" class="list-empty">Chargement...</td></tr>';
   
+  // Timeout de sécurité de 3 secondes pour libérer l'affichage si la table met du temps
+  const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve(null), 3000));
+
   try {
-    const rows = await supaGet('activite_logs', 'select=*&order=created_at.desc&limit=100').catch(() => []);
+    const fetchPromise = supaGet('activite_logs', 'select=*&order=created_at.desc&limit=100');
+    const rows = await Promise.race([fetchPromise, timeoutPromise]);
     
     let agentsMap = {};
     try {
@@ -675,7 +679,13 @@ async function loadGeranceLogs() {
     } catch (_) {}
 
     tbody.innerHTML = '';
-    if (!rows || rows.length === 0) {
+    
+    if (!rows) {
+      tbody.innerHTML = '<tr><td colspan="4" class="list-empty">Délai dépassé ou table activite_logs introuvable. Exécute le script SQL de recréation.</td></tr>';
+      return;
+    }
+
+    if (rows.length === 0) {
       tbody.innerHTML = '<tr><td colspan="4" class="list-empty">Aucun journal d\'activité enregistré</td></tr>';
       return;
     }
@@ -697,8 +707,8 @@ async function loadGeranceLogs() {
       tbody.appendChild(tr);
     });
   } catch (e) {
-    console.error("Erreur loadGeranceLogs:", e);
-    tbody.innerHTML = '<tr><td colspan="4" class="list-empty">Erreur de chargement du journal d\'activité</td></tr>';
+    console.error("Erreur critique loadGeranceLogs:", e);
+    tbody.innerHTML = '<tr><td colspan="4" class="list-empty">Erreur de chargement du journal (Vérifie la console F12)</td></tr>';
   }
 }
 
