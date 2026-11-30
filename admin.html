@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gérance — Kensatsu de Sunagakure</title>
-  <link rel="stylesheet" href="style.css?v=45">
-  <link rel="stylesheet" href="admin.css?v=45">
+  <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="admin.css?v=25">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Sans+JP:wght@300;400;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -43,7 +43,6 @@
           <button class="snav" data-group="service-histo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9.5h16"/><path d="M8 3v3.5M16 3v3.5"/><path d="M9 13.5h2v3H9z"/></svg> Service</button>
           <button class="snav" data-group="agents"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.2a3 3 0 0 1 0 5.6"/><path d="M17.5 19a5.5 5.5 0 0 0-3-4.9"/></svg> Agents</button>
           <button class="snav" data-group="permissions"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Permissions</button>
-          <button class="snav" data-group="gerance-logs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg> Journal d'activité</button>
         </nav>
         <div class="sidebar-foot">
           <div class="sidebar-user"><span id="user-name"></span><span id="user-role-badge" class="role-badge"></span></div>
@@ -205,28 +204,12 @@
               </div>
             </section>
           </div>
-
-          <!-- GROUPE JOURNAL D'ACTIVITE -->
-          <div class="group-panel" data-group="gerance-logs">
-            <section class="panel-section">
-              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 1.8"/></svg> Journal d'activité</h3>
-              <p class="info-text">Historique global des actions effectuées par l'ensemble des agents de la Kensatsu.</p>
-              <div class="table-wrapper" style="max-height: 500px; overflow-y: auto;">
-                <table class="data-table">
-                  <thead><tr><th>Date</th><th>Agent</th><th>Type</th><th>Description</th></tr></thead>
-                  <tbody id="gerance-logs-body">
-                    <tr><td colspan="4" class="list-empty">Chargement...</td></tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </div>
         </main>
       </div>
     </div>
   </div>
 
-  <script src="common.js?v=45"></script>
-  <script src="admin.js?v=45"></script>
+  <script src="common.js?v=25"></script>
+  <script src="admin.js?v=25"></script>
 </body>
 </html>
