@@ -1,5 +1,5 @@
 // =====================================================================
-// Système de Logs d'Activité — Kensatsu
+// app.js — Kensatsu de Sunagakure (espace agent)
 // =====================================================================
 
 async function logActivite(actionType, description) {
@@ -13,6 +13,23 @@ async function logActivite(actionType, description) {
   } catch (e) {
     console.error("Erreur lors de l'enregistrement du log d'activité :", e);
   }
+}
+
+// Fonction globale pour ouvrir le casier en affichant le nom du ninja
+function openCasier(charKey, nom, metaText) {
+  selectedNinjaKey = charKey;
+  selectedNinjaNom = nom;
+  const nomEl = document.getElementById('casier-nom');
+  const metaEl = document.getElementById('casier-meta');
+  const overlayEl = document.getElementById('casier-modal-overlay');
+  
+  if (nomEl) nomEl.textContent = `Casier de ${nom}`;
+  if (metaEl) metaEl.textContent = metaText || '';
+  if (overlayEl) overlayEl.classList.remove('hidden');
+  
+  if (typeof loadCasierPhoto === 'function') loadCasierPhoto(charKey);
+  if (typeof loadInfractionsCasier === 'function') loadInfractionsCasier(charKey);
+}
 
 const SESSION_KEY = 'kensatsu_session';
 const ZENKAI_API = 'https://db.builtbyloris.dev';
@@ -28,7 +45,6 @@ const RANK_LABELS = {
 };
 function rankLabel(v) { return RANK_LABELS[v] || v || 'rang inconnu'; }
 
-// --- Grades des agents de la kensatsu ---
 const AGENT_ROLE_LABELS = {
   gardien_provisoire: 'Gardien provisoire',
   gardien_confirme: 'Gardien confirmé',
@@ -45,9 +61,6 @@ function hasSpecialisation(spec) {
   return !!(currentUser && Array.isArray(currentUser.specialisations) && currentUser.specialisations.includes(spec));
 }
 
-// ── Permissions configurables par grade (le gérant a toujours tout,
-// ce qui n'est jamais modifiable, même si la table permissions dit
-// le contraire ou est absente/inaccessible) ──
 let currentPermissions = null;
 const PERMISSION_DEFAULTS = {
   emettre_amende: true,
@@ -68,9 +81,6 @@ async function loadPermissions() {
     rows.forEach(r => { map[r.action] = r.allowed; });
     currentPermissions = map;
   } catch (e) {
-    // La table n'existe pas encore (migration pas encore exécutée) : on
-    // retombe sur l'ancien comportement figé (co-gérant = admin complet).
-    console.error('Permissions indisponibles, repli sur les valeurs par défaut du rôle.', e);
     const fallback = { ...PERMISSION_DEFAULTS };
     if (ADMIN_ROLES.includes(currentUser.role)) {
       fallback.supprimer_infraction = true;
@@ -92,11 +102,9 @@ let articlesCache = [];
 
 const loginThrottle = makeLoginThrottle('kensatsu_login_throttle');
 
-// --- Horaires de service (18h30 – 3h, identique à l'hôpital seimei) ---
 function isServiceOpen() {
   const now = new Date();
   const totalMin = now.getHours() * 60 + now.getMinutes();
-  // 18h30 (1110) à 3h00 (180) — traverse minuit
   return totalMin >= 1110 || totalMin < 180;
 }
 
@@ -126,7 +134,6 @@ function updateClock() {
   }
 }
 
-// --- Auth : onglets ---
 document.querySelectorAll('.tab').forEach(tab => {
   tab.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -137,7 +144,6 @@ document.querySelectorAll('.tab').forEach(tab => {
   });
 });
 
-// --- Enregistrement ---
 document.getElementById('register-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const submitBtn = e.target.querySelector('button[type="submit"]');
@@ -171,7 +177,6 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
   }
 });
 
-// --- Connexion ---
 document.getElementById('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const submitBtn = e.target.querySelector('button[type="submit"]');
@@ -204,6 +209,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     loginThrottle.registerSuccess();
     currentUser = users[0];
     saveSession(SESSION_KEY, currentUser);
+    await logActivite('connexion', 'Connexion au service');
     showDashboard();
   } catch (err) {
     errEl.textContent = 'Erreur de connexion au registre.';
@@ -233,7 +239,6 @@ async function showDashboard() {
   loadHistorique();
 }
 
-// --- Navigation sidebar (groupes) ---
 function showGroup(name) {
   document.querySelectorAll('.group-panel').forEach(p => p.classList.toggle('active', p.dataset.group === name));
   document.querySelectorAll('.snav').forEach(b => b.classList.toggle('active', b.dataset.group === name));
@@ -250,6 +255,7 @@ document.querySelectorAll('.snav').forEach(b => {
 
 document.getElementById('logout-btn').addEventListener('click', async () => {
   if (enPoste) await quitterPoste();
+  await logActivite('deconnexion', 'Déconnexion du service');
   currentUser = null;
   clearSession(SESSION_KEY);
   clearInterval(clockInterval);
@@ -258,12 +264,9 @@ document.getElementById('logout-btn').addEventListener('click', async () => {
   document.getElementById('login-form').reset();
 });
 
-// ── Prise de service ──
 let enPoste = false;
 let posteId = null;
 
-// Heure de fermeture (3h00) la plus récente déjà passée — sert à purger
-// automatiquement les services que personne n'a quittés manuellement.
 function serviceCutoffISO() {
   const now = new Date();
   const cutoff = new Date(now);
@@ -316,7 +319,7 @@ document.getElementById('btn-service').addEventListener('click', async (e) => {
     if (enPoste) await quitterPoste();
     else await prendrePoste();
   } finally {
-    updateClock(); // remet l'état disabled correct selon les horaires
+    updateClock();
   }
 });
 
@@ -328,6 +331,7 @@ async function prendrePoste() {
     enPoste = true;
     updatePosteUI();
     loadServiceList();
+    await logActivite('service', 'Prise de service');
   } catch (e) { console.error(e); }
 }
 
@@ -339,6 +343,7 @@ async function quitterPoste() {
     posteId = null;
     updatePosteUI();
     loadServiceList();
+    await logActivite('service', 'Fin de service');
   } catch (e) { console.error(e); }
 }
 
@@ -367,332 +372,6 @@ async function loadServiceList() {
   }
 }
 
-// ── Plaintes ──
-const PLAINTE_STATUT_LABELS = { nouvelle: 'Nouvelle', en_cours: 'En cours', traitee: 'Traitée', classee: 'Classée' };
-
-document.getElementById('plaintes-toggle').addEventListener('click', () => {
-  document.getElementById('plaintes-body').classList.toggle('hidden');
-  document.getElementById('plaintes-toggle').classList.toggle('open');
-});
-
-// --- Recherche de ninja réutilisable (plaignant / accusé) ---
-function wireNinjaPicker(inputId, resultsId, onSelect) {
-  let timer = null;
-  const input = document.getElementById(inputId);
-  const results = document.getElementById(resultsId);
-  input.addEventListener('input', () => {
-    clearTimeout(timer);
-    const q = input.value.trim();
-    if (q.length < 2) { results.classList.add('hidden'); results.innerHTML = ''; return; }
-    timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`${ZENKAI_API}/api/characters?sort=name&order=asc&limit=15&search=${encodeURIComponent(q)}`);
-        const body = await res.json();
-        const chars = body.data || [];
-        results.innerHTML = '';
-        if (chars.length === 0) {
-          results.innerHTML = '<li class="search-result-empty">Aucun ninja trouvé</li>';
-        } else {
-          chars.forEach(c => {
-            const d = (c.divisions && c.divisions[0]) || null;
-            const meta = `${rankLabel(c.rank)}${d ? ' · ' + d.type : ''}`;
-            const li = document.createElement('li');
-            li.className = 'search-result';
-            li.innerHTML = `<strong>${escapeHtml(c.name)}</strong> <span class="infraction-meta">${escapeHtml(meta)}</span>`;
-            li.addEventListener('click', () => {
-              onSelect(c);
-              results.classList.add('hidden');
-            });
-            results.appendChild(li);
-          });
-        }
-        results.classList.remove('hidden');
-      } catch (e) { console.error(e); }
-    }, 300);
-  });
-}
-
-let plaignantSelectionne = null;
-let accusesSelectionnes = [];
-
-wireNinjaPicker('plainte-plaignant-search', 'plainte-plaignant-results', (c) => {
-  plaignantSelectionne = c;
-  document.getElementById('plainte-plaignant-search').value = c.name;
-  const grade = document.getElementById('plainte-plaignant-grade');
-  grade.classList.remove('hidden');
-  grade.innerHTML = `<div class="ap-row"><span class="ap-label">Grade</span><strong>${escapeHtml(rankLabel(c.rank))}</strong></div>`;
-});
-wireNinjaPicker('plainte-accuse-search', 'plainte-accuse-results', (c) => {
-  if (!accusesSelectionnes.find(a => a.charKey === c.charKey)) {
-    accusesSelectionnes.push({ nom: c.name, charKey: c.charKey, grade: rankLabel(c.rank) });
-    renderAccusesSelectionnes();
-  }
-  document.getElementById('plainte-accuse-search').value = '';
-});
-
-function renderAccusesSelectionnes() {
-  const wrap = document.getElementById('plainte-accuses-selected');
-  wrap.innerHTML = accusesSelectionnes.map((a, i) =>
-    `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">${escapeHtml(a.nom)} (${escapeHtml(a.grade)}) ✕</span>`
-  ).join('');
-  wrap.querySelectorAll('.plainte-accuse-chip').forEach(el => {
-    el.addEventListener('click', () => {
-      accusesSelectionnes.splice(Number(el.dataset.i), 1);
-      renderAccusesSelectionnes();
-    });
-  });
-}
-
-// --- Faits reprochés (choix multiple d'articles) ---
-let plainteArticlesSelectionnes = [];
-
-document.getElementById('plainte-articles-search').addEventListener('input', (e) => {
-  const q = e.target.value.trim().toLowerCase();
-  const results = document.getElementById('plainte-articles-results');
-  if (!q) { results.classList.add('hidden'); results.innerHTML = ''; return; }
-  const matches = articlesCache.filter(a =>
-    a.code.toLowerCase().includes(q) || a.libelle.toLowerCase().includes(q)
-  ).slice(0, 15);
-  results.innerHTML = '';
-  if (matches.length === 0) {
-    results.innerHTML = '<li class="search-result-empty">Aucun article trouvé</li>';
-  } else {
-    matches.forEach(a => {
-      const li = document.createElement('li');
-      li.className = 'search-result';
-      li.innerHTML = `<strong>${escapeHtml(a.code)}</strong> — ${escapeHtml(a.libelle)}`;
-      li.addEventListener('click', () => {
-        if (!plainteArticlesSelectionnes.find(x => x.id === a.id)) {
-          plainteArticlesSelectionnes.push(a);
-          renderPlainteArticlesSelectionnes();
-        }
-        document.getElementById('plainte-articles-search').value = '';
-        results.classList.add('hidden');
-      });
-      results.appendChild(li);
-    });
-  }
-  results.classList.remove('hidden');
-});
-
-function renderPlainteArticlesSelectionnes() {
-  const wrap = document.getElementById('plainte-articles-selected');
-  wrap.innerHTML = plainteArticlesSelectionnes.map(a =>
-    `<span class="tag tag-recidive1 plainte-article-chip" data-id="${a.id}" title="Cliquer pour retirer">${escapeHtml(a.code)} ✕</span>`
-  ).join('');
-  wrap.querySelectorAll('.plainte-article-chip').forEach(el => {
-    el.addEventListener('click', () => {
-      plainteArticlesSelectionnes = plainteArticlesSelectionnes.filter(a => a.id !== el.dataset.id);
-      renderPlainteArticlesSelectionnes();
-    });
-  });
-}
-
-// --- Photo jointe ---
-let plaintePhotoDataUrl = null;
-
-document.getElementById('plainte-photo-wrap').addEventListener('click', () => {
-  document.getElementById('photo-file-input').click();
-});
-
-function resetPlainteForm() {
-  document.getElementById('plainte-form').reset();
-  plaignantSelectionne = null;
-  accusesSelectionnes = [];
-  plainteArticlesSelectionnes = [];
-  plaintePhotoDataUrl = null;
-  document.getElementById('plainte-plaignant-grade').classList.add('hidden');
-  document.getElementById('plainte-accuses-selected').innerHTML = '';
-  document.getElementById('plainte-articles-results').classList.add('hidden');
-  document.getElementById('plainte-articles-selected').innerHTML = '';
-  document.getElementById('plainte-photo-img').classList.add('hidden');
-  document.getElementById('plainte-photo-hint').classList.remove('hidden');
-  document.getElementById('plainte-photo-hint').textContent = 'Cliquer ou coller (Ctrl+V)';
-}
-
-document.getElementById('plainte-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const statusEl = document.getElementById('plainte-status');
-  statusEl.textContent = '';
-  const plaignantNom = document.getElementById('plainte-plaignant-search').value.trim();
-  const motif = document.getElementById('plainte-motif').value.trim();
-  if (!plaignantNom || !motif) return;
-  const moment = document.getElementById('plainte-moment').value;
-
-  const submitBtn = e.target.querySelector('button[type="submit"]');
-  submitBtn.disabled = true;
-  try {
-    await supaPost('plaintes', {
-      plaignant_nom: plaignantNom,
-      plaignant_char_key: plaignantSelectionne ? plaignantSelectionne.charKey : null,
-      plaignant_grade: plaignantSelectionne ? rankLabel(plaignantSelectionne.rank) : null,
-      mis_en_cause_nom: accusesSelectionnes.length ? accusesSelectionnes.map(a => a.nom).join(', ') : null,
-      accuses: accusesSelectionnes,
-      moment_faits: moment ? new Date(moment).toISOString() : null,
-      article_ids: plainteArticlesSelectionnes.map(a => a.id),
-      motif,
-      photo_data: plaintePhotoDataUrl,
-      created_by: currentUser.id
-    }, true);
-    resetPlainteForm();
-    loadPlaintes();
-  } catch (err) {
-    statusEl.textContent = "Erreur lors de l'enregistrement.";
-    console.error(err);
-  } finally {
-    submitBtn.disabled = false;
-  }
-});
-
-document.getElementById('plainte-statut-filtre').addEventListener('change', () => loadPlaintes());
-
-let plaintesCache = [];
-let openPlaintesIds = new Set();
-
-async function loadPlaintes() {
-  const ul = document.getElementById('plaintes-list');
-  if (!ul) return;
-  ul.innerHTML = '<li class="list-empty">Chargement...</li>';
-  try {
-    const statut = document.getElementById('plainte-statut-filtre').value;
-    let query = 'select=*,agents(nom,prenom)&order=created_at.desc';
-    if (statut) query += `&statut=eq.${statut}`;
-    const rows = await supaGet('plaintes', query);
-    plaintesCache = rows;
-    ul.innerHTML = '';
-    const countEl = document.getElementById('plaintes-count');
-    if (countEl) countEl.textContent = rows.length + (rows.length > 1 ? ' plaintes' : ' plainte');
-    if (rows.length === 0) {
-      ul.innerHTML = '<li class="list-empty">Aucune plainte enregistrée</li>';
-      return;
-    }
-    const wasOpen = new Set(openPlaintesIds);
-    rows.forEach(p => {
-      const li = document.createElement('li');
-      const date = new Date(p.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-      const titre = p.plaignant_nom + (p.mis_en_cause_nom ? ' contre ' + p.mis_en_cause_nom : '');
-      const auteur = p.agents ? `${p.agents.prenom} ${p.agents.nom}` : 'agent supprimé';
-      const momentTxt = p.moment_faits
-        ? new Date(p.moment_faits).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-        : 'non renseigné';
-      let accuseTxt;
-      if (Array.isArray(p.accuses) && p.accuses.length > 0) {
-        accuseTxt = p.accuses.map(a => `${a.nom} (${a.grade})`).join(', ');
-      } else {
-        accuseTxt = p.mis_en_cause_nom ? p.mis_en_cause_nom + (p.accuse_grade ? ` (${p.accuse_grade})` : '') : 'Non renseigné';
-      }
-      const articlesLabels = (p.article_ids || [])
-        .map(aid => articlesCache.find(a => a.id === aid))
-        .filter(Boolean)
-        .map(a => `<span class="tag tag-impaye">${escapeHtml(a.code)} — ${escapeHtml(a.libelle)}</span>`).join('');
-      const photoHtml = p.photo_data
-        ? `<div class="plainte-detail-block full plainte-detail-photo"><div class="plainte-detail-label">Photo</div><img src="${p.photo_data}" class="dossier-photo-thumb plainte-photo-view" data-photo="${p.photo_data}" style="width:110px;height:90px;cursor:zoom-in;"></div>`
-        : '';
-      const deleteBtnHtml = can('supprimer_infraction')
-        ? `<div class="plainte-detail-actions"><button type="button" class="btn-delete-inf plainte-delete-btn" data-id="${p.id}" style="margin-top:0;">Supprimer la plainte</button></div>`
-        : '';
-      const isOpen = wasOpen.has(p.id);
-
-      li.className = 'dossier-folder plainte-row' + (isOpen ? ' open' : '');
-      li.dataset.id = p.id;
-      li.innerHTML = `
-        <span class="dossier-folder-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l3 3v15H6Z"/><path d="M15 3v3h3"/><path d="M9 12h6M9 15.5h6M9 8.5h3"/></svg></span>
-        <div class="dossier-folder-info">
-          <div class="infraction-titre">${escapeHtml(titre)}</div>
-          <div class="infraction-meta">${date}</div>
-        </div>
-        <span class="statut-pill statut-${p.statut}"><span class="statut-dot"></span>${PLAINTE_STATUT_LABELS[p.statut]}</span>
-        <svg class="plainte-chevron ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
-      ul.appendChild(li);
-
-      const detail = document.createElement('li');
-      detail.className = 'plainte-detail' + (isOpen ? '' : ' hidden');
-      detail.dataset.detailFor = p.id;
-      detail.innerHTML = `
-        <div class="plainte-detail-meta">
-          <span>Reçue le ${date} par ${escapeHtml(auteur)}</span>
-          <span>·</span>
-          <span>Faits du ${momentTxt}</span>
-        </div>
-        <select class="statut-select plainte-statut-select statut-select-${p.statut}" data-id="${p.id}">
-          <option value="nouvelle" ${p.statut === 'nouvelle' ? 'selected' : ''}>Nouvelle</option>
-          <option value="en_cours" ${p.statut === 'en_cours' ? 'selected' : ''}>En cours</option>
-          <option value="traitee" ${p.statut === 'traitee' ? 'selected' : ''}>Traitée</option>
-          <option value="classee" ${p.statut === 'classee' ? 'selected' : ''}>Classée</option>
-        </select>
-        <div class="plainte-detail-block">
-          <div class="plainte-detail-label">Plaignant</div>
-          <div class="plainte-detail-value">${escapeHtml(p.plaignant_nom)}${p.plaignant_grade ? ` <span class="infraction-meta">(${escapeHtml(p.plaignant_grade)})</span>` : ''}</div>
-        </div>
-        <div class="plainte-detail-block">
-          <div class="plainte-detail-label">Accusé(s)</div>
-          <div class="plainte-detail-value">${escapeHtml(accuseTxt)}</div>
-        </div>
-        <div class="plainte-detail-block full">
-          <div class="plainte-detail-label">Faits reprochés</div>
-          <div class="infraction-badges">${articlesLabels || '<span class="infraction-meta">Aucun article renseigné</span>'}</div>
-        </div>
-        <div class="plainte-detail-block full">
-          <div class="plainte-detail-label">Résumé des faits</div>
-          <div class="plainte-detail-value">${escapeHtml(p.motif)}</div>
-        </div>
-        ${photoHtml}
-        ${deleteBtnHtml}`;
-      ul.appendChild(detail);
-    });
-  } catch (e) {
-    console.error(e);
-    ul.innerHTML = '<li class="list-empty">Erreur de chargement des plaintes</li>';
-  }
-}
-
-document.getElementById('plaintes-list').addEventListener('click', async (e) => {
-  const delBtn = e.target.closest('.plainte-delete-btn');
-  if (delBtn) {
-    if (!confirm('Supprimer définitivement cette plainte ?')) return;
-    try {
-      await supaDelete('plaintes', `id=eq.${delBtn.dataset.id}`);
-      openPlaintesIds.delete(delBtn.dataset.id);
-      loadPlaintes();
-    } catch (err) { console.error(err); }
-    return;
-  }
-  const photo = e.target.closest('.plainte-photo-view');
-  if (photo) {
-    document.getElementById('photo-zoom-img').src = photo.dataset.photo;
-    document.getElementById('photo-zoom-overlay').classList.remove('hidden');
-    return;
-  }
-  const row = e.target.closest('.plainte-row');
-  if (row) {
-    const id = row.dataset.id;
-    const detail = document.querySelector(`.plainte-detail[data-detail-for="${id}"]`);
-    if (!detail) return;
-    const willOpen = detail.classList.contains('hidden');
-    detail.classList.toggle('hidden');
-    row.classList.toggle('open', willOpen);
-    if (willOpen) openPlaintesIds.add(id); else openPlaintesIds.delete(id);
-  }
-});
-
-document.getElementById('plaintes-list').addEventListener('change', async (e) => {
-  const sel = e.target.closest('.plainte-statut-select');
-  if (!sel) return;
-  const id = sel.dataset.id;
-  sel.className = 'statut-select plainte-statut-select statut-select-' + sel.value;
-  try {
-    await supaPatch('plaintes', `id=eq.${id}`, { statut: sel.value, updated_at: new Date().toISOString() }, true);
-    loadPlaintes();
-  } catch (err) { console.error(err); }
-});
-
-// --- Restauration de session ---
-(function restoreSession() {
-  const saved = loadSession(SESSION_KEY);
-  if (saved) { currentUser = saved; showDashboard(); }
-})();
-
-// ── Recherche de ninjas (API Zenkai) ──
 let selectedNinjaKey = null;
 let selectedNinjaNom = '';
 let ninjaSearchTimer = null;
@@ -796,7 +475,6 @@ function renderNinjaResults(chars, isBrowse) {
   }
 }
 
-// ── Registre des casiers déjà enregistrés ──
 let registreCache = null;
 
 document.getElementById('registre-search').addEventListener('input', () => renderRegistre());
@@ -847,684 +525,20 @@ function renderRegistre() {
     const li = document.createElement('li');
     const date = new Date(info.derniere).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
     li.className = 'search-result';
-    li.innerHTML = `<strong>${escapeHtml(info.nom)}</strong> <span class="infraction-meta">${info.count} infraction${info.count > 1 ? 's' : ''} · dernière le ${date}${info.impaye > 0 ? ' · <span class="tag tag-impaye">' + formatRyos(info.impaye) + ' impayé</span>' : ' · <span class="tag tag-paye">Tout payé</span>'}</span>`;
+    
+    li.innerHTML = `
+      <div>
+        <strong>Casier de ${escapeHtml(info.nom)}</strong>
+        <span class="infraction-meta" style="display:block; margin-top:2px;">
+          ${info.count} infraction${info.count > 1 ? 's' : ''} · dernière le ${date}
+          ${info.impaye > 0 ? ' · <span class="tag tag-impaye">' + formatRyos(info.impaye) + ' impayé</span>' : ' · <span class="tag tag-paye">Tout payé</span>'}
+        </span>
+      </div>
+    `;
+    
     li.addEventListener('click', () => openCasier(info.key, info.nom, `${info.count} infraction${info.count > 1 ? 's' : ''} au casier`));
     ul.appendChild(li);
   });
-}
-
-// ── Casier judiciaire (modal) ──
-async function openCasier(key, nom, meta) {
-  selectedNinjaKey = key;
-  selectedNinjaNom = nom;
-  document.getElementById('casier-nom').textContent = nom;
-  document.getElementById('casier-meta').textContent = meta || '';
-  document.getElementById('infraction-form').reset();
-  selectedArticleId = null;
-  document.getElementById('inf-article-results').classList.add('hidden');
-  document.getElementById('inf-article').disabled = true;
-  document.getElementById('article-preview').classList.add('hidden');
-  document.getElementById('recidive-alert').classList.add('hidden');
-  document.getElementById('montant-total').classList.add('hidden');
-  document.getElementById('infraction-status').textContent = '';
-  document.getElementById('casier-modal-overlay').classList.remove('hidden');
-  await Promise.all([loadInfractionsList(), loadCasierPhoto()]);
-}
-
-document.getElementById('casier-modal-close').addEventListener('click', () => {
-  document.getElementById('casier-modal-overlay').classList.add('hidden');
-});
-
-// ── Zoom sur la photo ──
-document.getElementById('casier-photo-img').addEventListener('click', (e) => {
-  if (!e.target.src) return;
-  document.getElementById('photo-zoom-img').src = e.target.src;
-  document.getElementById('photo-zoom-overlay').classList.remove('hidden');
-});
-document.getElementById('photo-zoom-overlay').addEventListener('click', () => {
-  document.getElementById('photo-zoom-overlay').classList.add('hidden');
-});
-
-// ── Photo de la fiche (collée au Ctrl+V) ──
-async function loadCasierPhoto() {
-  const img = document.getElementById('casier-photo-img');
-  const hint = document.getElementById('casier-photo-hint');
-  img.classList.add('hidden');
-  hint.classList.remove('hidden');
-  hint.textContent = 'Colle une image (Ctrl+V)';
-  try {
-    const rows = await supaGet('casier_photos', `ninja_char_key=eq.${encodeURIComponent(selectedNinjaKey)}&select=photo_data`);
-    if (rows.length > 0) {
-      img.src = rows[0].photo_data;
-      img.classList.remove('hidden');
-      hint.classList.add('hidden');
-    }
-  } catch (e) { console.error(e); }
-}
-
-function resizeImageToDataUrl(file, maxSize) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        let { width, height } = img;
-        const ratio = Math.min(maxSize / width, maxSize / height, 1);
-        width = Math.round(width * ratio);
-        height = Math.round(height * ratio);
-        const canvas = document.createElement('canvas');
-        canvas.width = width; canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
-      };
-      img.onerror = reject;
-      img.src = reader.result;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-// ── Réception d'une image (par Ctrl+V ou par le sélecteur de fichier) ──
-async function handleIncomingImageFile(file) {
-  const overlay = document.getElementById('casier-modal-overlay');
-  if (overlay && !overlay.classList.contains('hidden') && selectedNinjaKey) {
-    const hint = document.getElementById('casier-photo-hint');
-    hint.classList.remove('hidden');
-    hint.textContent = 'Enregistrement...';
-    try {
-      const dataUrl = await resizeImageToDataUrl(file, 500);
-      await supaUpsert('casier_photos', {
-        ninja_char_key: selectedNinjaKey,
-        photo_data: dataUrl,
-        updated_by: currentUser.id,
-        updated_at: new Date().toISOString()
-      }, '?on_conflict=ninja_char_key');
-      const img = document.getElementById('casier-photo-img');
-      img.src = dataUrl;
-      img.classList.remove('hidden');
-      hint.classList.add('hidden');
-    } catch (err) {
-      console.error(err);
-      hint.textContent = "Erreur, réessaie.";
-    }
-    return true;
-  }
-
-  const dossierOverlay = document.getElementById('dossier-modal-overlay');
-  if (dossierOverlay && !dossierOverlay.classList.contains('hidden') && openDossierId) {
-    const zone = document.getElementById('dossier-photo-add-zone');
-    if (zone) zone.textContent = '...';
-    try {
-      const dataUrl = await resizeImageToDataUrl(file, 500);
-      await supaPost('dossier_photos', { dossier_id: openDossierId, photo_data: dataUrl }, true);
-      loadDossierGallery(openDossierId);
-    } catch (err) {
-      console.error(err);
-      if (zone) zone.textContent = 'Erreur';
-    }
-    return true;
-  }
-
-  const plaintesPanel = document.querySelector('.group-panel[data-group="plaintes"]');
-  if (plaintesPanel && plaintesPanel.classList.contains('active')) {
-    const hint = document.getElementById('plainte-photo-hint');
-    hint.classList.remove('hidden');
-    hint.textContent = 'Chargement...';
-    try {
-      plaintePhotoDataUrl = await resizeImageToDataUrl(file, 500);
-      const img = document.getElementById('plainte-photo-img');
-      img.src = plaintePhotoDataUrl;
-      img.classList.remove('hidden');
-      hint.classList.add('hidden');
-    } catch (err) {
-      console.error(err);
-      hint.textContent = 'Erreur, réessaie.';
-    }
-    return true;
-  }
-  return false;
-}
-
-window.addEventListener('paste', async (e) => {
-  const items = e.clipboardData && e.clipboardData.items;
-  if (!items) return;
-  let file = null;
-  for (const item of items) {
-    if (item.type.startsWith('image/')) { file = item.getAsFile(); break; }
-  }
-  if (!file) return;
-  const handled = await handleIncomingImageFile(file);
-  if (handled) e.preventDefault();
-});
-
-document.getElementById('casier-photo-wrap').addEventListener('click', () => {
-  const img = document.getElementById('casier-photo-img');
-  if (!img.classList.contains('hidden')) return; // clic sur l'image = zoom (géré ailleurs)
-  document.getElementById('photo-file-input').click();
-});
-
-document.getElementById('photo-file-input').addEventListener('change', async (e) => {
-  const file = e.target.files && e.target.files[0];
-  e.target.value = '';
-  if (file) await handleIncomingImageFile(file);
-});
-
-async function loadInfractionsList() {
-  const ul = document.getElementById('infractions-list');
-  ul.innerHTML = '<li class="list-empty">Chargement...</li>';
-  try {
-    const rows = await supaGet('infractions',
-      `ninja_char_key=eq.${encodeURIComponent(selectedNinjaKey)}&select=*,articles_code_penal(code,libelle,categorie)&order=created_at.desc`);
-    ul.innerHTML = '';
-    if (rows.length === 0) {
-      ul.innerHTML = '<li class="list-empty">Casier vierge — aucune infraction enregistrée</li>';
-      return;
-    }
-    rows.forEach(r => ul.appendChild(renderInfractionItem(r)));
-  } catch (e) {
-    console.error(e);
-    ul.innerHTML = '<li class="list-empty">Erreur de chargement du casier</li>';
-  }
-}
-
-function renderInfractionItem(r) {
-  const art = r.articles_code_penal || {};
-  const li = document.createElement('li');
-  const date = new Date(r.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  let badges = '';
-  if (r.recidive_niveau === 1) badges += '<span class="tag tag-recidive1">1ère récidive +20%</span>';
-  if (r.recidive_niveau === 2) badges += '<span class="tag tag-recidive2">2e récidive +40%</span>';
-  if (r.circonstance_aggravante) badges += '<span class="tag tag-aggravante">Aggravante ×2</span>';
-  badges += r.paye ? '<span class="tag tag-paye">Payé</span>' : '<span class="tag tag-impaye">Impayé</span>';
-  li.innerHTML = `
-    <div class="infraction-item">
-      <div class="infraction-left">
-        <div class="infraction-titre">${escapeHtml(art.code || '')} — ${escapeHtml(art.libelle || '')}</div>
-        <div class="infraction-meta">${date} ${r.cellule_minutes ? '· ' + r.cellule_minutes + ' min de cellule' : ''} · Comparution ${boolBadge(r.comparution)} · Jugement ${jugementBadge(r.jugement)}</div>
-        <div class="infraction-badges">${badges}</div>
-        ${r.commentaire ? `<div class="infraction-meta">"${escapeHtml(r.commentaire)}"</div>` : ''}
-      </div>
-      <div style="text-align:right;flex-shrink:0;">
-        <div class="infraction-montant">${formatRyos(r.montant)}</div>
-        <button class="btn-toggle-paye ${r.paye ? '' : 'impaye'}" data-id="${r.id}" data-paye="${r.paye}">${r.paye ? 'Marquer impayé' : 'Marquer payé'}</button>
-        ${can('supprimer_infraction') ? `<button class="btn-delete-inf" data-id="${r.id}" title="Supprimer cette infraction">Supprimer</button>` : ''}
-      </div>
-    </div>`;
-  li.querySelector('.btn-toggle-paye').addEventListener('click', async (ev) => {
-    const btn = ev.target;
-    const id = btn.dataset.id;
-    const nowPaye = btn.dataset.paye === 'true';
-    try {
-      await supaPatch('infractions', `id=eq.${id}`, { paye: !nowPaye, paid_at: !nowPaye ? new Date().toISOString() : null }, true);
-      await loadInfractionsList();
-      loadHistorique();
-    } catch (e) { console.error(e); }
-  });
-  const delBtn = li.querySelector('.btn-delete-inf');
-  if (delBtn) {
-    delBtn.addEventListener('click', async (ev) => {
-      const id = ev.target.dataset.id;
-      if (!confirm('Supprimer définitivement cette infraction du casier ?')) return;
-      try {
-        await supaDelete('infractions', `id=eq.${id}`);
-        await loadInfractionsList();
-        loadHistorique();
-        loadRegistreCasiers();
-      } catch (e) { console.error(e); }
-    });
-  }
-  return li;
-}
-
-// ── Formulaire d'ajout d'infraction ──
-async function loadArticlesCache() {
-  try {
-    articlesCache = await supaGet('articles_code_penal', 'select=*&order=ordre.asc');
-  } catch (e) { console.error(e); }
-}
-
-let selectedArticleId = null;
-const CAT_LABELS_SHORT = { mineur: 'Mineur', majeur: 'Majeur', crime: 'Crime' };
-
-document.getElementById('inf-article-search').addEventListener('input', (e) => {
-  const q = e.target.value.trim().toLowerCase();
-  selectedArticleId = null;
-  document.getElementById('article-preview').classList.add('hidden');
-  document.getElementById('recidive-alert').classList.add('hidden');
-  document.getElementById('montant-total').classList.add('hidden');
-  const results = document.getElementById('inf-article-results');
-  if (!q) { results.classList.add('hidden'); results.innerHTML = ''; return; }
-  const matches = articlesCache.filter(a =>
-    a.code.toLowerCase().includes(q) || a.libelle.toLowerCase().includes(q)
-  ).slice(0, 20);
-  results.innerHTML = '';
-  if (matches.length === 0) {
-    results.innerHTML = '<li class="search-result-empty">Aucun article trouvé</li>';
-  } else {
-    matches.forEach(a => {
-      const li = document.createElement('li');
-      li.className = 'search-result';
-      li.innerHTML = `<strong>${escapeHtml(a.code)}</strong> [${CAT_LABELS_SHORT[a.categorie] || a.categorie}] — ${escapeHtml(a.libelle)} <span class="infraction-meta">${formatRyos(a.amende)}</span>`;
-      li.addEventListener('click', () => {
-        selectedArticleId = a.id;
-        document.getElementById('inf-article-search').value = `${a.code} — ${a.libelle}`;
-        results.classList.add('hidden');
-        syncArticleSelects(a);
-        updateArticlePreview();
-      });
-      results.appendChild(li);
-    });
-  }
-  results.classList.remove('hidden');
-});
-
-// Garde les menus déroulants synchronisés avec l'article choisi via la recherche.
-function syncArticleSelects(art) {
-  const catSel = document.getElementById('inf-categorie');
-  const artSel = document.getElementById('inf-article');
-  catSel.value = art.categorie;
-  fillArticleSelect(art.categorie);
-  artSel.value = art.id;
-}
-
-function fillArticleSelect(categorie) {
-  const sel = document.getElementById('inf-article');
-  sel.innerHTML = '<option value="">Choisir un article...</option>';
-  if (!categorie) { sel.disabled = true; return; }
-  articlesCache.filter(a => a.categorie === categorie).forEach(a => {
-    sel.insertAdjacentHTML('beforeend', `<option value="${a.id}">${escapeHtml(a.code)} — ${escapeHtml(a.libelle)} (${formatRyos(a.amende)})</option>`);
-  });
-  sel.disabled = false;
-}
-
-document.getElementById('inf-categorie').addEventListener('change', (e) => {
-  selectedArticleId = null;
-  document.getElementById('inf-article-search').value = '';
-  document.getElementById('article-preview').classList.add('hidden');
-  document.getElementById('recidive-alert').classList.add('hidden');
-  document.getElementById('montant-total').classList.add('hidden');
-  fillArticleSelect(e.target.value);
-});
-
-document.getElementById('inf-article').addEventListener('change', (e) => {
-  selectedArticleId = e.target.value || null;
-  document.getElementById('inf-article-search').value = '';
-  document.getElementById('inf-article-results').classList.add('hidden');
-  updateArticlePreview();
-});
-
-document.getElementById('inf-aggravante').addEventListener('change', () => updateArticlePreview(true));
-
-let recidiveNiveauCourant = 0;
-
-async function updateArticlePreview(keepRecidive) {
-  const preview = document.getElementById('article-preview');
-  const alertBox = document.getElementById('recidive-alert');
-  const totalBox = document.getElementById('montant-total');
-  if (!selectedArticleId) {
-    preview.classList.add('hidden'); alertBox.classList.add('hidden'); totalBox.classList.add('hidden');
-    return;
-  }
-  const art = articlesCache.find(a => a.id === selectedArticleId);
-  if (!art) return;
-
-  preview.classList.remove('hidden');
-  preview.innerHTML = `
-    <div class="ap-row"><span class="ap-label">Amende de base</span><strong>${formatRyos(art.amende)}</strong></div>
-    <div class="ap-row"><span class="ap-label">Cellule</span><span>${art.cellule_minutes ? art.cellule_minutes + ' min' : 'N/A'}</span></div>
-    <div class="ap-row"><span class="ap-label">Comparution</span><span>${boolBadge(art.comparution)}</span></div>
-    <div class="ap-row"><span class="ap-label">Jugement</span><span>${jugementBadge(art.jugement)}</span></div>`;
-
-  if (!keepRecidive) {
-    recidiveNiveauCourant = await computeRecidiveNiveau(art.id);
-  }
-  if (recidiveNiveauCourant === 1) {
-    alertBox.className = 'recidive-alert niveau1';
-    alertBox.textContent = 'Récidive du même article sous 1 an (1ère) — surcharge de +20% appliquée automatiquement.';
-    alertBox.classList.remove('hidden');
-  } else if (recidiveNiveauCourant === 2) {
-    alertBox.className = 'recidive-alert niveau2';
-    alertBox.textContent = 'Récidive du même article sous 1 an (2e ou plus) — surcharge de +40% appliquée automatiquement.';
-    alertBox.classList.remove('hidden');
-  } else {
-    alertBox.classList.add('hidden');
-  }
-
-  const aggravante = document.getElementById('inf-aggravante').checked;
-  let multiplier = recidiveNiveauCourant === 1 ? 1.2 : recidiveNiveauCourant === 2 ? 1.4 : 1;
-  let total = art.amende * multiplier;
-  if (aggravante) total *= 2;
-  totalBox.classList.remove('hidden');
-  totalBox.textContent = `Montant total : ${formatRyos(total)}`;
-}
-
-async function computeRecidiveNiveau(articleId) {
-  try {
-    const oneYearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
-    const rows = await supaGet('infractions',
-      `ninja_char_key=eq.${encodeURIComponent(selectedNinjaKey)}&article_id=eq.${articleId}&created_at=gte.${oneYearAgo}&select=id`);
-    if (rows.length >= 2) return 2;
-    if (rows.length === 1) return 1;
-    return 0;
-  } catch (e) { console.error(e); return 0; }
-}
-
-document.getElementById('infraction-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const statusEl = document.getElementById('infraction-status');
-  statusEl.textContent = '';
-  const art = articlesCache.find(a => a.id === selectedArticleId);
-  if (!art || !selectedNinjaKey) { statusEl.textContent = 'Sélectionne un article.'; return; }
-
-  const aggravante = document.getElementById('inf-aggravante').checked;
-  const multiplier = recidiveNiveauCourant === 1 ? 1.2 : recidiveNiveauCourant === 2 ? 1.4 : 1;
-  let montant = Math.round(art.amende * multiplier);
-  if (aggravante) montant *= 2;
-
-  const submitBtn = e.target.querySelector('button[type="submit"]');
-  submitBtn.disabled = true;
-  try {
-    await supaPost('infractions', {
-      ninja_char_key: selectedNinjaKey,
-      ninja_nom: selectedNinjaNom,
-      article_id: art.id,
-      montant,
-      recidive_niveau: recidiveNiveauCourant,
-      circonstance_aggravante: aggravante,
-      cellule_minutes: art.cellule_minutes,
-      comparution: art.comparution,
-      jugement: art.jugement,
-      commentaire: document.getElementById('inf-commentaire').value.trim() || null,
-      agent_id: currentUser.id
-    }, true);
-
-    document.getElementById('infraction-form').reset();
-    selectedArticleId = null;
-    document.getElementById('inf-article-results').classList.add('hidden');
-    document.getElementById('inf-article').disabled = true;
-    document.getElementById('article-preview').classList.add('hidden');
-    document.getElementById('recidive-alert').classList.add('hidden');
-    document.getElementById('montant-total').classList.add('hidden');
-    recidiveNiveauCourant = 0;
-    await loadInfractionsList();
-    loadHistorique();
-    loadRegistreCasiers();
-  } catch (err) {
-    statusEl.textContent = "Erreur lors de l'enregistrement.";
-    console.error(err);
-  } finally {
-    submitBtn.disabled = false;
-  }
-});
-
-// ── Historique global ──
-document.getElementById('hist-statut').addEventListener('change', () => loadHistorique());
-document.getElementById('hist-categorie').addEventListener('change', () => loadHistorique());
-let histSearchTimer = null;
-document.getElementById('hist-search').addEventListener('input', () => {
-  clearTimeout(histSearchTimer);
-  histSearchTimer = setTimeout(() => loadHistorique(), 250);
-});
-
-async function loadHistorique() {
-  const ul = document.getElementById('historique-list');
-  if (!ul || !document.getElementById('dashboard-screen') || document.getElementById('dashboard-screen').classList.contains('hidden')) return;
-  ul.innerHTML = '<li class="list-empty">Chargement...</li>';
-  try {
-    const statut = document.getElementById('hist-statut').value;
-    const categorie = document.getElementById('hist-categorie').value;
-    const search = document.getElementById('hist-search').value.trim().toLowerCase();
-    let query = 'select=*,articles_code_penal(code,libelle,categorie),agents(nom,prenom)&order=created_at.desc&limit=200';
-    if (statut === 'paye') query += '&paye=eq.true';
-    if (statut === 'impaye') query += '&paye=eq.false';
-    const rows = await supaGet('infractions', query);
-    let filtered = categorie ? rows.filter(r => r.articles_code_penal && r.articles_code_penal.categorie === categorie) : rows;
-    if (search) {
-      filtered = filtered.filter(r => {
-        const art = r.articles_code_penal || {};
-        return (r.ninja_nom || '').toLowerCase().includes(search)
-          || (art.code || '').toLowerCase().includes(search)
-          || (art.libelle || '').toLowerCase().includes(search);
-      });
-    }
-    ul.innerHTML = '';
-    if (filtered.length === 0) {
-      ul.innerHTML = '<li class="list-empty">Aucune infraction enregistrée</li>';
-      return;
-    }
-    filtered.forEach(r => {
-      const li = renderInfractionItem(r);
-      const meta = li.querySelector('.infraction-meta');
-      if (meta && r.agents) {
-        meta.innerHTML += ` · Ninja : <strong>${escapeHtml(r.ninja_nom)}</strong> · Agent : ${escapeHtml(r.agents.prenom)} ${escapeHtml(r.agents.nom)}`;
-      }
-      ul.appendChild(li);
-    });
-  } catch (e) {
-    console.error(e);
-    ul.innerHTML = '<li class="list-empty">Erreur de chargement</li>';
-  }
-}
-
-// ── Table du Code Pénal ──
-function renderCodePenalTables() {
-  const wrap = document.getElementById('code-penal-tables');
-  if (!articlesCache.length) { wrap.innerHTML = '<p class="info-text">Chargement...</p>'; loadArticlesCache().then(renderCodePenalTables); return; }
-  const cats = [
-    { key: 'mineur', label: 'Délits mineurs' },
-    { key: 'majeur', label: 'Délits majeurs' },
-    { key: 'crime', label: 'Crimes' }
-  ];
-  wrap.innerHTML = cats.map(cat => {
-    const rows = articlesCache.filter(a => a.categorie === cat.key);
-    if (!rows.length) return '';
-    return `
-      <table class="code-table">
-        <caption>${cat.label}</caption>
-        <thead><tr><th>Art.</th><th>Libellé</th><th>Amende</th><th>Cellule</th><th>Comparution</th><th>Jugement</th></tr></thead>
-        <tbody>
-          ${rows.map(a => `
-            <tr class="cat-${cat.key}">
-              <td class="num">${escapeHtml(a.code)}</td>
-              <td>${escapeHtml(a.libelle)}</td>
-              <td class="amount">${formatRyos(a.amende)}</td>
-              <td>${a.cellule_minutes ? a.cellule_minutes + ' min' : 'N/A'}</td>
-              <td>${boolBadge(a.comparution)}</td>
-              <td>${jugementBadge(a.jugement)}</td>
-            </tr>`).join('')}
-        </tbody>
-      </table>`;
-  }).join('');
-}
-
-// ── Dossiers d'enquête ──
-const DOSSIER_STATUT_LABELS = { ouvert: 'Ouvert', en_cours: 'En cours', clos: 'Clos' };
-
-document.getElementById('dossier-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const titre = document.getElementById('dossier-titre').value.trim();
-  if (!titre) return;
-  const submitBtn = e.target.querySelector('button[type="submit"]');
-  submitBtn.disabled = true;
-  try {
-    await supaPost('dossiers_enquete', {
-      titre,
-      ninja_nom: document.getElementById('dossier-ninja').value.trim() || null,
-      description: document.getElementById('dossier-description').value.trim() || null,
-      statut: document.getElementById('dossier-statut').value,
-      created_by: currentUser.id
-    }, true);
-    document.getElementById('dossier-form').reset();
-    loadDossiers();
-  } catch (err) {
-    console.error(err);
-  } finally {
-    submitBtn.disabled = false;
-  }
-});
-
-let dossiersCache = [];
-let openDossierId = null;
-
-async function loadDossiers() {
-  const ul = document.getElementById('dossiers-list');
-  ul.innerHTML = '<li class="list-empty">Chargement...</li>';
-  try {
-    const rows = await supaGet('dossiers_enquete', 'select=*,agents(nom,prenom)&order=created_at.desc');
-    dossiersCache = rows;
-    ul.innerHTML = '';
-    if (rows.length === 0) {
-      ul.innerHTML = '<li class="list-empty">Aucun dossier d\'enquête pour le moment</li>';
-      return;
-    }
-    rows.forEach(d => {
-      const li = document.createElement('li');
-      const date = new Date(d.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-      li.className = 'dossier-folder';
-      li.innerHTML = `
-        <span class="dossier-folder-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/></svg></span>
-        <div class="dossier-folder-info">
-          <div class="infraction-titre">${escapeHtml(d.titre)}</div>
-          <div class="infraction-meta">${d.ninja_nom ? escapeHtml(d.ninja_nom) + ' · ' : ''}${date}</div>
-        </div>
-        <span class="tag dossier-statut-tag dossier-statut-${d.statut}">${DOSSIER_STATUT_LABELS[d.statut] || d.statut}</span>`;
-      li.addEventListener('click', () => openDossierModal(d.id));
-      ul.appendChild(li);
-    });
-  } catch (e) {
-    console.error(e);
-    ul.innerHTML = '<li class="list-empty">Erreur de chargement des dossiers</li>';
-  }
-}
-
-async function openDossierModal(id) {
-  const d = dossiersCache.find(x => x.id === id);
-  if (!d) return;
-  openDossierId = id;
-  const date = new Date(d.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  const auteur = d.agents ? `${d.agents.prenom} ${d.agents.nom}` : 'agent supprimé';
-  document.getElementById('dossier-modal-titre').textContent = d.titre;
-  document.getElementById('dossier-modal-meta').textContent = `${d.ninja_nom ? d.ninja_nom + ' · ' : ''}Ouvert le ${date} par ${auteur}`;
-  document.getElementById('dossier-modal-statut').value = d.statut;
-  document.getElementById('dossier-modal-description').textContent = d.description || 'Aucune description.';
-  document.getElementById('dossier-note-form').reset();
-  document.getElementById('dossier-modal-overlay').classList.remove('hidden');
-  await Promise.all([loadDossierNotes(id), loadDossierGallery(id)]);
-}
-
-document.getElementById('dossier-modal-close').addEventListener('click', () => {
-  document.getElementById('dossier-modal-overlay').classList.add('hidden');
-  openDossierId = null;
-});
-
-document.getElementById('dossier-modal-statut').addEventListener('change', async (e) => {
-  if (!openDossierId) return;
-  try {
-    await supaPatch('dossiers_enquete', `id=eq.${openDossierId}`, { statut: e.target.value, updated_at: new Date().toISOString() }, true);
-    loadDossiers();
-  } catch (err) { console.error(err); }
-});
-
-document.getElementById('dossier-delete-btn').addEventListener('click', async () => {
-  if (!openDossierId) return;
-  if (!confirm('Supprimer définitivement ce dossier (notes et photos incluses) ?')) return;
-  try {
-    await supaDelete('dossiers_enquete', `id=eq.${openDossierId}`);
-    document.getElementById('dossier-modal-overlay').classList.add('hidden');
-    openDossierId = null;
-    loadDossiers();
-  } catch (err) { console.error(err); }
-});
-
-async function loadDossierNotes(id) {
-  const ul = document.getElementById('dossier-notes-list');
-  ul.innerHTML = '<li class="list-empty">Chargement...</li>';
-  try {
-    const notes = await supaGet('dossier_notes', `dossier_id=eq.${id}&select=*,agents(nom,prenom)&order=created_at.desc`);
-    ul.innerHTML = '';
-    if (notes.length === 0) {
-      ul.innerHTML = '<li class="list-empty">Aucune note pour le moment</li>';
-      return;
-    }
-    notes.forEach(n => {
-      const li = document.createElement('li');
-      const date = new Date(n.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-      const auteur = n.agents ? `${n.agents.prenom} ${n.agents.nom}` : 'agent supprimé';
-      li.innerHTML = `
-        <div class="infraction-meta">${date} · ${escapeHtml(auteur)}</div>
-        <div class="infraction-titre" style="font-weight:400;font-size:13.5px;">${escapeHtml(n.contenu)}</div>`;
-      ul.appendChild(li);
-    });
-  } catch (e) {
-    console.error(e);
-    ul.innerHTML = '<li class="list-empty">Erreur de chargement des notes</li>';
-  }
-}
-
-document.getElementById('dossier-note-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if (!openDossierId) return;
-  const contenu = document.getElementById('dossier-note-contenu').value.trim();
-  if (!contenu) return;
-  const submitBtn = e.target.querySelector('button[type="submit"]');
-  submitBtn.disabled = true;
-  try {
-    await supaPost('dossier_notes', { dossier_id: openDossierId, contenu, agent_id: currentUser.id }, true);
-    document.getElementById('dossier-note-form').reset();
-    loadDossierNotes(openDossierId);
-  } catch (err) {
-    console.error(err);
-  } finally {
-    submitBtn.disabled = false;
-  }
-});
-
-async function loadDossierGallery(id) {
-  const wrap = document.getElementById('dossier-modal-gallery');
-  wrap.innerHTML = '';
-  try {
-    const photos = await supaGet('dossier_photos', `dossier_id=eq.${id}&select=id,photo_data&order=created_at.asc`);
-    photos.forEach(p => {
-      const item = document.createElement('div');
-      item.className = 'dossier-photo-item';
-      const img = document.createElement('img');
-      img.className = 'dossier-photo-thumb';
-      img.src = p.photo_data;
-      img.alt = 'Preuve';
-      img.addEventListener('click', () => {
-        document.getElementById('photo-zoom-img').src = p.photo_data;
-        document.getElementById('photo-zoom-overlay').classList.remove('hidden');
-      });
-      const delBtn = document.createElement('button');
-      delBtn.className = 'dossier-photo-del';
-      delBtn.type = 'button';
-      delBtn.title = 'Supprimer cette photo';
-      delBtn.textContent = '×';
-      delBtn.addEventListener('click', async (ev) => {
-        ev.stopPropagation();
-        if (!confirm('Supprimer cette photo ?')) return;
-        try {
-          await supaDelete('dossier_photos', `id=eq.${p.id}`);
-          loadDossierGallery(id);
-        } catch (err) { console.error(err); }
-      });
-      item.appendChild(img);
-      item.appendChild(delBtn);
-      wrap.appendChild(item);
-    });
-    const addZone = document.createElement('div');
-    addZone.className = 'dossier-photo-add';
-    addZone.id = 'dossier-photo-add-zone';
-    addZone.title = 'Cliquer pour choisir une image, ou coller (Ctrl+V)';
-    addZone.textContent = '+ Photo';
-    addZone.addEventListener('click', () => {
-      addZone.classList.add('active');
-      addZone.textContent = 'Colle (Ctrl+V)';
-      document.getElementById('photo-file-input').click();
-    });
-    wrap.appendChild(addZone);
-  } catch (e) { console.error(e); }
 }
 
 initThemeToggle();
