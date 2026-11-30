@@ -2,8 +2,6 @@
 // app.js — Kensatsu de Sunagakure (espace agent)
 // =====================================================================
 
-// Fallback si SESSION_KEY n'a pas été défini dans common.js
-const APP_SESSION_KEY = typeof SESSION_KEY !== 'undefined' ? SESSION_KEY : 'kensatsu_persistent_session';
 
 let currentUser = null;
 let clockInterval = null;
