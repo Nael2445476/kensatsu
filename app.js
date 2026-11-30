@@ -848,5 +848,71 @@ function renderNinjaResults(chars, isBrowse) {
     li.textContent = 'Charger plus (' + (browseTotal - browseChars.length) + ' ninjas restants)';
     li.addEventListener('click', () => loadBrowsePage());
     ul.appendChild(li);
+
+    function renderNinjaResults(chars, isBrowse) {
+  const ul = document.getElementById('ninja-results');
+  if (!ul) return;
+  ul.innerHTML = '';
+  if (chars.length === 0) {
+    ul.innerHTML = '<li class="search-result-empty">Aucun ninja trouvé</li>';
+    return;
+  }
+  chars.forEach(c => {
+    const d = (c.divisions && c.divisions[0]) || null;
+    const meta = `${rankLabel(c.rank)}${d ? ' · ' + d.type + (d.grade ? ' (' + d.grade + ')' : '') : ''}`;
+    const li = document.createElement('li');
+    li.className = 'search-result';
+    li.innerHTML = `<strong>${escapeHtml(c.name)}</strong> <span class="infraction-meta">${escapeHtml(meta)}</span>`;
+    li.addEventListener('click', () => openCasier(c.charKey, c.name, meta));
+    ul.appendChild(li);
+  });
+  if (isBrowse && browsePage < browsePages) {
+    const li = document.createElement('li');
+    li.className = 'search-result search-load-more';
+    li.textContent = 'Charger plus (' + (browseTotal - browseChars.length) + ' ninjas restants)';
+    li.addEventListener('click', () => loadBrowsePage());
+    ul.appendChild(li);
+  }
+}
+
+// ── COLLE LA FONCTION openCasier ICI, TOUT EN BAS : ──
+async function openCasier(charKey, nomNinja, metaNinja) {
+  const groupPanel = document.querySelector('.group-panel[data-group="registre"]');
+  if (!groupPanel) {
+    showGroup('registre');
+  } else {
+    document.querySelectorAll('.group-panel').forEach(p => p.classList.toggle('active', p.dataset.group === 'registre'));
+    document.querySelectorAll('.snav').forEach(b => b.classList.toggle('active', b.dataset.group === 'registre'));
+  }
+
+  const searchInput = document.getElementById('casier-search');
+  if (searchInput) searchInput.value = nomNinja;
+
+  try {
+    const rows = await supaGet('infractions', `ninja_char_key=eq.${charKey}&order=created_at.desc`);
+    const tbody = document.getElementById('casier-detail-body');
+    if (!tbody) return;
+    
+    tbody.innerHTML = '';
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="list-empty">Aucune infraction enregistrée pour ce ninja.</td></tr>';
+      return;
+    }
+
+    rows.forEach(r => {
+      const tr = document.createElement('tr');
+      const date = new Date(r.created_at).toLocaleDateString('fr-FR');
+      const statutPaye = r.paye ? '<span class="tag tag-paye">Payé</span>' : '<span class="tag tag-impaye">Impayé</span>';
+      tr.innerHTML = `
+        <td>${date}</td>
+        <td>${escapeHtml(r.motif || 'Infraction')}</td>
+        <td>${formatRyos(r.montant)}</td>
+        <td>${statutPaye}</td>
+        <td></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  } catch (e) {
+    console.error("Erreur lors du chargement du casier:", e);
   }
 }
