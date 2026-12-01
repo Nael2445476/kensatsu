@@ -455,8 +455,90 @@ async function loadServiceHistorique() {
     if (Object.keys(parAgent).length === 0) tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-light);">Aucun service sur cette période</td></tr>';
   } catch (e) { console.error(e); }
 
+  await loadClassement();
   await loadPostesGestion();
   await loadServiceDetail();
+}
+
+// --- Classement hebdomadaire des heures de service (reset chaque dimanche minuit) ---
+document.getElementById('classement-semaine').addEventListener('change', () => loadClassement());
+
+function getWeekBounds(offsetWeeks) {
+  const now = new Date();
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dayIdx = (now.getDay() + 6) % 7; // lundi = 0
+  const start = new Date(startOfDay);
+  start.setDate(start.getDate() - dayIdx + offsetWeeks * 7);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 7);
+  return { start, end };
+}
+
+function updateClassementReset() {
+  const { end } = getWeekBounds(0);
+  const ms = end.getTime() - Date.now();
+  const j = Math.floor(ms / 86400000);
+  const hh = Math.floor((ms % 86400000) / 3600000);
+  const mm = Math.floor((ms % 3600000) / 60000);
+  document.getElementById('classement-reset').textContent =
+    `Réinitialisation dans ${j > 0 ? j + ' j ' : ''}${hh} h ${mm.toString().padStart(2, '0')}`;
+}
+
+async function loadClassement() {
+  const list = document.getElementById('classement-list');
+  updateClassementReset();
+  try {
+    const previous = document.getElementById('classement-semaine').value === 'previous';
+    const { start, end } = getWeekBounds(previous ? -1 : 0);
+    const now = Date.now();
+    const startMs = start.getTime();
+    const endMs = end.getTime();
+
+    // On récupère aussi les services commencés la veille (qui peuvent chevaucher minuit)
+    const from = new Date(startMs - 86400000).toISOString();
+    const rows = await supaGet('postes',
+      `select=*,agents!postes_agent_id_fkey(nom,prenom)&debut=gte.${from}&debut=lt.${end.toISOString()}&order=debut.asc`);
+
+    const parAgent = {};
+    rows.forEach(r => {
+      // Durée comptée uniquement dans la semaine concernée
+      const d = Math.max(new Date(r.debut).getTime(), startMs);
+      const f = Math.min(r.fin ? new Date(r.fin).getTime() : now, endMs);
+      const ms = f - d;
+      if (ms <= 0) return;
+      const key = r.agent_id || 'inconnu';
+      if (!parAgent[key]) parAgent[key] = { agent: r.agents, count: 0, totalMs: 0, enCours: false };
+      parAgent[key].count += 1;
+      parAgent[key].totalMs += ms;
+      if (r.actif) parAgent[key].enCours = true;
+    });
+
+    const classement = Object.values(parAgent).sort((a, b) => b.totalMs - a.totalMs);
+    list.innerHTML = '';
+    if (classement.length === 0) {
+      list.innerHTML = '<li class="classement-empty">Aucun service sur cette semaine</li>';
+      return;
+    }
+    const max = classement[0].totalMs || 1;
+    const medals = ['🥇', '🥈', '🥉'];
+    classement.forEach((row, i) => {
+      const li = document.createElement('li');
+      li.className = 'classement-row' + (i < 3 ? ' top' + (i + 1) : '');
+      const pct = Math.max(2, Math.round(row.totalMs / max * 100));
+      li.innerHTML = `
+        <div class="classement-rank">${medals[i] || '#' + (i + 1)}</div>
+        <div>
+          ${row.agent ? agentChip(row.agent.prenom, row.agent.nom) : 'Agent supprimé'}
+          ${row.enCours && !previous ? '<span class="badge-actif en-cours" style="margin-left:8px;">En service</span>' : ''}
+          <div class="classement-bar"><span style="width:${pct}%"></span></div>
+        </div>
+        <div class="classement-hours">${formatDuree(row.totalMs)}<small>${row.count} service${row.count > 1 ? 's' : ''}</small></div>`;
+      list.appendChild(li);
+    });
+  } catch (e) {
+    console.error(e);
+    list.innerHTML = '<li class="classement-empty">Erreur lors du chargement du classement</li>';
+  }
 }
 
 // --- Gestion en direct (mettre/retirer un agent du service, comme seimei) ---
