@@ -257,6 +257,28 @@
             </section>
           </div>
         </main>
+
+        <!-- GROUPE FORMATIONS -->
+<div class="group-panel" data-group="formations">
+  <section class="panel-section">
+    <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg> Suivi des Formations</h3>
+    <p class="info-text">Réservé aux formateurs et à la direction.</p>
+    <form id="formation-form" class="form-grid">
+      <input type="text" id="formation-titre" placeholder="Intitulé de la formation (ex: Formation Recrue - Prise de service)" maxlength="120" required>
+      <input type="text" id="formation-ninja" placeholder="Élève / Agent formé (optionnel)" maxlength="80">
+      <textarea id="formation-description" placeholder="Programme / observations de la formation" rows="3"></textarea>
+      <select id="formation-statut">
+        <option value="ouvert">À faire / Ouverte</option>
+        <option value="en_cours">En cours</option>
+        <option value="clos">Validée / Close</option>
+      </select>
+      <button type="submit" class="btn-primary">Créer la fiche de formation</button>
+    </form>
+    <div class="list-box">
+      <h4>Formations enregistrées</h4>
+      <ul id="formations-list" class="dossiers-grid"></ul>
+    </div>
+  </section>
       </div>
     </div>
   </div>
@@ -346,6 +368,41 @@
       <div class="modal-actions">
         <button type="button" id="dossier-delete-btn" class="btn-delete-inf" style="margin-top:0;">Supprimer le dossier</button>
         <button type="button" id="dossier-modal-close" class="btn-sm">Fermer</button>
+
+        <!-- Modal Formation -->
+<div id="formation-modal-overlay" class="modal-overlay hidden">
+  <div class="modal casier-modal">
+    <div class="dossier-head">
+      <div>
+        <div class="infraction-titre" id="formation-modal-titre"></div>
+        <div class="infraction-meta" id="formation-modal-meta"></div>
+      </div>
+      <select id="formation-modal-statut" style="margin-left:auto;">
+        <option value="ouvert">Ouverte</option>
+        <option value="en_cours">En cours</option>
+        <option value="clos">Validée / Close</option>
+      </select>
+    </div>
+
+    <p id="formation-modal-description" class="info-text" style="margin-top:12px;"></p>
+
+    <div class="list-box" style="margin-top:6px;">
+      <h4>Supports / Preuves photo</h4>
+      <div class="dossier-gallery" id="formation-modal-gallery"></div>
+    </div>
+
+    <div class="list-box">
+      <h4>Notes de suivi</h4>
+      <ul id="formation-notes-list"></ul>
+      <form id="formation-note-form" class="form-grid" style="margin-top:10px;">
+        <textarea id="formation-note-contenu" placeholder="Ajouter une note d'évaluation..." rows="2" maxlength="500" required></textarea>
+        <button type="submit" class="btn-primary">Ajouter la note</button>
+      </form>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" id="formation-delete-btn" class="btn-delete-inf" style="margin-top:0;">Supprimer la formation</button>
+      <button type="button" id="formation-modal-close" class="btn-sm">Fermer</button>
       </div>
     </div>
   </div>
