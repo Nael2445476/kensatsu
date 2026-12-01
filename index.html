@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kensatsu de Sunagakure — Police &amp; Parquet</title>
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=25">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Sans+JP:wght@300;400;700&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -260,21 +260,21 @@
           <!-- GROUPE FORMATIONS -->
           <div class="group-panel" data-group="formations">
             <section class="panel-section">
-              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg> Suivi des Formations</h3>
-              <p class="info-text">Réservé aux formateurs et à la direction.</p>
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg> Gestion des Formations</h3>
+              <p class="info-text">Réservé aux formateurs habilités. Suivi et validation des formations des agents ou ninjas.</p>
               <form id="formation-form" class="form-grid">
-                <input type="text" id="formation-titre" placeholder="Intitulé de la formation (ex: Formation Recrue - Prise de service)" maxlength="120" required>
-                <input type="text" id="formation-ninja" placeholder="Élève / Agent formé (optionnel)" maxlength="80">
-                <textarea id="formation-description" placeholder="Programme / observations de la formation" rows="3"></textarea>
+                <input type="text" id="formation-titre" placeholder="Titre de la formation" maxlength="120" required>
+                <input type="text" id="formation-ninja" placeholder="Participant / Formé (optionnel)" maxlength="80">
+                <textarea id="formation-description" placeholder="Programme ou objectifs de la formation" rows="3"></textarea>
                 <select id="formation-statut">
-                  <option value="ouvert">À faire / Ouverte</option>
+                  <option value="ouvert">Ouverte</option>
                   <option value="en_cours">En cours</option>
                   <option value="clos">Validée / Close</option>
                 </select>
-                <button type="submit" class="btn-primary">Créer la fiche de formation</button>
+                <button type="submit" class="btn-primary">Créer la formation</button>
               </form>
               <div class="list-box">
-                <h4>Formations enregistrées</h4>
+                <h4>Formations en cours / enregistrées</h4>
                 <ul id="formations-list" class="dossiers-grid"></ul>
               </div>
             </section>
@@ -284,7 +284,7 @@
     </div>
   </div>
 
-  <!-- Modal Casier / Ajout d'infraction -->
+  <!-- Modal Casier -->
   <div id="casier-modal-overlay" class="modal-overlay hidden">
     <div class="modal casier-modal">
       <div class="dossier-head">
@@ -307,10 +307,9 @@
       <form id="infraction-form" class="form-grid" style="margin-top:16px;">
         <div class="article-search-wrap">
           <svg class="article-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input type="text" id="inf-article-search" placeholder="Rechercher un article (nom ou code, ex: vol, 2.5, insulte)..." autocomplete="off">
+          <input type="text" id="inf-article-search" placeholder="Rechercher un article..." autocomplete="off">
         </div>
         <ul id="inf-article-results" class="search-results hidden"></ul>
-        <div class="info-text" style="margin:-4px 0 0;text-align:center;">— ou choisir dans la liste —</div>
         <select id="inf-categorie">
           <option value="">Choisir une catégorie...</option>
           <option value="mineur">Délits mineurs</option>
@@ -322,7 +321,7 @@
         </select>
         <div id="article-preview" class="article-preview hidden"></div>
         <div id="recidive-alert" class="recidive-alert hidden"></div>
-        <label class="form-check"><input type="checkbox" id="inf-aggravante"> Circonstance aggravante (Haut Commandement / agents) — amende ×2</label>
+        <label class="form-check"><input type="checkbox" id="inf-aggravante"> Circonstance aggravante — amende ×2</label>
         <div id="montant-total" class="montant-total hidden"></div>
         <textarea id="inf-commentaire" placeholder="Commentaire / contexte (optionnel)" rows="2" maxlength="300"></textarea>
         <button type="submit" class="btn-primary">Enregistrer l'infraction</button>
@@ -335,7 +334,7 @@
     </div>
   </div>
 
-  <!-- Modal Dossier d'enquête -->
+  <!-- Modal Dossier -->
   <div id="dossier-modal-overlay" class="modal-overlay hidden">
     <div class="modal casier-modal">
       <div class="dossier-head">
@@ -361,7 +360,7 @@
         <h4>Notes d'enquête</h4>
         <ul id="dossier-notes-list"></ul>
         <form id="dossier-note-form" class="form-grid" style="margin-top:10px;">
-          <textarea id="dossier-note-contenu" placeholder="Ajouter une note d'enquête..." rows="2" maxlength="500" required></textarea>
+          <textarea id="dossier-note-contenu" placeholder="Ajouter une note..." rows="2" maxlength="500" required></textarea>
           <button type="submit" class="btn-primary">Ajouter la note</button>
         </form>
       </div>
@@ -391,15 +390,15 @@
       <p id="formation-modal-description" class="info-text" style="margin-top:12px;"></p>
 
       <div class="list-box" style="margin-top:6px;">
-        <h4>Supports / Preuves photo</h4>
+        <h4>Documents / Photos</h4>
         <div class="dossier-gallery" id="formation-modal-gallery"></div>
       </div>
 
       <div class="list-box">
-        <h4>Notes de suivi</h4>
+        <h4>Notes et Suivi de formation</h4>
         <ul id="formation-notes-list"></ul>
         <form id="formation-note-form" class="form-grid" style="margin-top:10px;">
-          <textarea id="formation-note-contenu" placeholder="Ajouter une note d'évaluation..." rows="2" maxlength="500" required></textarea>
+          <textarea id="formation-note-contenu" placeholder="Ajouter une note ou un compte-rendu..." rows="2" maxlength="500" required></textarea>
           <button type="submit" class="btn-primary">Ajouter la note</button>
         </form>
       </div>
