@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Gérance — Kensatsu de Sunagakure</title>
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=27">
   <link rel="stylesheet" href="admin.css?v=25">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Noto+Sans+JP:wght@300;400;700&display=swap" rel="stylesheet">
 </head>
@@ -292,7 +292,7 @@
     W = window.innerWidth; H = window.innerHeight;
     canvas.width = W * dpr; canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var count = Math.min(110, Math.round(W / 14));
+    var count = Math.min(180, Math.round(W / 9));
     while (flakes.length < count) flakes.push(newFlake(true));
     flakes.length = count;
   }
@@ -301,7 +301,7 @@
     return {
       x: Math.random() * W,
       y: anywhere ? Math.random() * H : -10,
-      r: Math.random() * 2.6 + 0.9,
+      r: Math.random() * 3 + 1.4,
       v: Math.random() * 0.9 + 0.4,
       a: Math.random() * Math.PI * 2,
       s: Math.random() * 0.012 + 0.004
@@ -311,7 +311,9 @@
   function frame() {
     ctx.clearRect(0, 0, W, H);
     var dark = document.body.classList.contains('dark');
-    ctx.fillStyle = dark ? 'rgba(255,255,255,.88)' : 'rgba(150,180,210,.85)';
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = dark ? 'rgba(255,255,255,.5)' : 'rgba(90,125,155,.55)';
+    ctx.lineWidth = 1;
     for (var i = 0; i < flakes.length; i++) {
       var f = flakes[i];
       f.y += f.v * (0.6 + f.r / 3);
@@ -321,6 +323,7 @@
       ctx.beginPath();
       ctx.arc(f.x, f.y, f.r, 0, 6.2832);
       ctx.fill();
+      ctx.stroke();
     }
     raf = requestAnimationFrame(frame);
   }
