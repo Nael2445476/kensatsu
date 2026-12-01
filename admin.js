@@ -191,6 +191,14 @@ if (logoutBtnAdmin) {
   });
 }
 
+// Bouton de retour vers l'espace agent sans détruire la session
+const btnRetourAgent = document.getElementById('btn-retour-agent');
+if (btnRetourAgent) {
+  btnRetourAgent.addEventListener('click', () => {
+    window.location.href = 'index.html';
+  });
+}
+
 (async function restoreSession() {
   const saved = loadSession(SESSION_KEY);
   if (saved && (await checkAccesGerance(saved.role))) { currentUser = saved; showAdmin(); }
