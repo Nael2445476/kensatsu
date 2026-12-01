@@ -1,4 +1,6 @@
-// =====================================================================
+```python
+# Python pour générer le fichier .js complet (app.js) avec la spécialisation formateur intégrée et l'onglet admin mis à jour.
+app_js_code = """// =====================================================================
 // app.js — Kensatsu de Sunagakure (espace agent)
 // Dépend de common.js (chargé avant ce fichier).
 // =====================================================================
@@ -34,16 +36,14 @@ function hasSpecialisation(spec) {
   return !!(currentUser && Array.isArray(currentUser.specialisations) && currentUser.specialisations.includes(spec));
 }
 
-// ── Permissions configurables par grade (le gérant a toujours tout,
-// ce qui n'est jamais modifiable, même si la table permissions dit
-// le contraire ou est absente/inaccessible) ──
+// ── Permissions configurables par grade (le gérant a toujours tout) ──
 let currentPermissions = null;
 const PERMISSION_DEFAULTS = {
   emettre_amende: true,
   marquer_paye: true,
   supprimer_infraction: false,
   acces_dossiers: false,
-  acces_formations: false, // <-- AJOUT
+  acces_formations: false,
   acces_gerance: false,
   gerer_agents: false
 };
@@ -58,14 +58,13 @@ async function loadPermissions() {
     rows.forEach(r => { map[r.action] = r.allowed; });
     currentPermissions = map;
   } catch (e) {
-    // La table n'existe pas encore (migration pas encore exécutée) : on
-    // retombe sur l'ancien comportement figé (co-gérant = admin complet).
     console.error('Permissions indisponibles, repli sur les valeurs par défaut du rôle.', e);
     const fallback = { ...PERMISSION_DEFAULTS };
     if (ADMIN_ROLES.includes(currentUser.role)) {
       fallback.supprimer_infraction = true;
       fallback.acces_gerance = true;
       fallback.gerer_agents = true;
+      fallback.acces_formations = true;
     }
     currentPermissions = fallback;
   }
@@ -80,7 +79,6 @@ let currentUser = null;
 let clockInterval = null;
 let articlesCache = [];
 
-// --- Journal d'activité (voir common.js : recordLog) ---
 function logAction(action, cible, details) {
   return recordLog(action, {
     acteurId: currentUser ? currentUser.id : null,
@@ -93,11 +91,9 @@ function logAction(action, cible, details) {
 
 const loginThrottle = makeLoginThrottle('kensatsu_login_throttle');
 
-// --- Horaires de service (18h30 – 3h, identique à l'hôpital seimei) ---
 function isServiceOpen() {
   const now = new Date();
   const totalMin = now.getHours() * 60 + now.getMinutes();
-  // 18h30 (1110) à 3h00 (180) — traverse minuit
   return totalMin >= 1110 || totalMin < 180;
 }
 
@@ -127,7 +123,6 @@ function updateClock() {
   }
 }
 
-// --- Auth : onglets ---
 document.querySelectorAll('.tab').forEach(tab => {
   tab.addEventListener('click', () => {
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -138,7 +133,6 @@ document.querySelectorAll('.tab').forEach(tab => {
   });
 });
 
-// --- Enregistrement ---
 document.getElementById('register-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const submitBtn = e.target.querySelector('button[type="submit"]');
@@ -173,7 +167,6 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
   }
 });
 
-// --- Connexion ---
 document.getElementById('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const submitBtn = e.target.querySelector('button[type="submit"]');
@@ -225,6 +218,7 @@ async function showDashboard() {
   await loadPermissions();
   document.getElementById('gerance-link').style.display = can('acces_gerance') ? 'inline-flex' : 'none';
   document.getElementById('dossiers-nav').style.display = (hasSpecialisation('enquete') || can('acces_dossiers')) ? 'inline-flex' : 'none';
+  document.getElementById('formations-nav').style.display = (hasSpecialisation('formateur') || can('acces_formations')) ? 'inline-flex' : 'none';
   updateClock();
   clockInterval = setInterval(updateClock, 1000);
   showGroup('service');
@@ -235,7 +229,6 @@ async function showDashboard() {
   loadHistorique();
 }
 
-// --- Navigation sidebar (groupes) ---
 function showGroup(name) {
   document.querySelectorAll('.group-panel').forEach(p => p.classList.toggle('active', p.dataset.group === name));
   document.querySelectorAll('.snav').forEach(b => b.classList.toggle('active', b.dataset.group === name));
@@ -243,6 +236,7 @@ function showGroup(name) {
   if (name === 'historique') loadHistorique();
   if (name === 'registre') loadRegistreCasiers();
   if (name === 'dossiers') loadDossiers();
+  if (name === 'formations') loadFormations();
   if (name === 'service') loadServiceList();
   if (name === 'plaintes') loadPlaintes();
 }
@@ -260,12 +254,9 @@ document.getElementById('logout-btn').addEventListener('click', async () => {
   document.getElementById('login-form').reset();
 });
 
-// ── Prise de service ──
 let enPoste = false;
 let posteId = null;
 
-// Heure de fermeture (3h00) la plus récente déjà passée — sert à purger
-// automatiquement les services que personne n'a quittés manuellement.
 function serviceCutoffISO() {
   const now = new Date();
   const cutoff = new Date(now);
@@ -318,7 +309,7 @@ document.getElementById('btn-service').addEventListener('click', async (e) => {
     if (enPoste) await quitterPoste();
     else await prendrePoste();
   } finally {
-    updateClock(); // remet l'état disabled correct selon les horaires
+    updateClock();
   }
 });
 
@@ -371,7 +362,6 @@ async function loadServiceList() {
   }
 }
 
-// ── Plaintes ──
 const PLAINTE_STATUT_LABELS = { nouvelle: 'Nouvelle', en_cours: 'En cours', traitee: 'Traitée', classee: 'Classée' };
 
 document.getElementById('plaintes-toggle').addEventListener('click', () => {
@@ -379,7 +369,6 @@ document.getElementById('plaintes-toggle').addEventListener('click', () => {
   document.getElementById('plaintes-toggle').classList.toggle('open');
 });
 
-// --- Recherche de ninja réutilisable (plaignant / accusé) ---
 function wireNinjaPicker(inputId, resultsId, onSelect) {
   let timer = null;
   const input = document.getElementById(inputId);
@@ -447,7 +436,6 @@ function renderAccusesSelectionnes() {
   });
 }
 
-// --- Faits reprochés (choix multiple d'articles) ---
 let plainteArticlesSelectionnes = [];
 
 document.getElementById('plainte-articles-search').addEventListener('input', (e) => {
@@ -492,7 +480,6 @@ function renderPlainteArticlesSelectionnes() {
   });
 }
 
-// --- Photo jointe ---
 let plaintePhotoDataUrl = null;
 
 document.getElementById('plainte-photo-wrap').addEventListener('click', () => {
@@ -695,13 +682,11 @@ document.getElementById('plaintes-list').addEventListener('change', async (e) =>
   } catch (err) { console.error(err); }
 });
 
-// --- Restauration de session ---
 (function restoreSession() {
   const saved = loadSession(SESSION_KEY);
   if (saved) { currentUser = saved; showDashboard(); }
 })();
 
-// ── Recherche de ninjas (API Zenkai) ──
 let selectedNinjaKey = null;
 let selectedNinjaNom = '';
 let ninjaSearchTimer = null;
@@ -805,7 +790,6 @@ function renderNinjaResults(chars, isBrowse) {
   }
 }
 
-// ── Registre des casiers déjà enregistrés ──
 let registreCache = null;
 
 document.getElementById('registre-search').addEventListener('input', () => renderRegistre());
@@ -862,7 +846,6 @@ function renderRegistre() {
   });
 }
 
-// ── Casier judiciaire (modal) ──
 async function openCasier(key, nom, meta) {
   selectedNinjaKey = key;
   selectedNinjaNom = nom;
@@ -884,7 +867,6 @@ document.getElementById('casier-modal-close').addEventListener('click', () => {
   document.getElementById('casier-modal-overlay').classList.add('hidden');
 });
 
-// ── Zoom sur la photo ──
 document.getElementById('casier-photo-img').addEventListener('click', (e) => {
   if (!e.target.src) return;
   document.getElementById('photo-zoom-img').src = e.target.src;
@@ -894,7 +876,6 @@ document.getElementById('photo-zoom-overlay').addEventListener('click', () => {
   document.getElementById('photo-zoom-overlay').classList.add('hidden');
 });
 
-// ── Photo de la fiche (collée au Ctrl+V) ──
 async function loadCasierPhoto() {
   const img = document.getElementById('casier-photo-img');
   const hint = document.getElementById('casier-photo-hint');
@@ -934,7 +915,6 @@ function resizeImageToDataUrl(file, maxSize) {
   });
 }
 
-// ── Réception d'une image (par Ctrl+V ou par le sélecteur de fichier) ──
 async function handleIncomingImageFile(file) {
   const overlay = document.getElementById('casier-modal-overlay');
   if (overlay && !overlay.classList.contains('hidden') && selectedNinjaKey) {
@@ -968,6 +948,21 @@ async function handleIncomingImageFile(file) {
       const dataUrl = await resizeImageToDataUrl(file, 500);
       await supaPost('dossier_photos', { dossier_id: openDossierId, photo_data: dataUrl }, true);
       loadDossierGallery(openDossierId);
+    } catch (err) {
+      console.error(err);
+      if (zone) zone.textContent = 'Erreur';
+    }
+    return true;
+  }
+
+  const formationOverlay = document.getElementById('formation-modal-overlay');
+  if (formationOverlay && !formationOverlay.classList.contains('hidden') && openFormationId) {
+    const zone = document.getElementById('formation-photo-add-zone');
+    if (zone) zone.textContent = '...';
+    try {
+      const dataUrl = await resizeImageToDataUrl(file, 500);
+      await supaPost('formation_photos', { formation_id: openFormationId, photo_data: dataUrl }, true);
+      loadFormationGallery(openFormationId);
     } catch (err) {
       console.error(err);
       if (zone) zone.textContent = 'Erreur';
@@ -1009,7 +1004,7 @@ window.addEventListener('paste', async (e) => {
 
 document.getElementById('casier-photo-wrap').addEventListener('click', () => {
   const img = document.getElementById('casier-photo-img');
-  if (!img.classList.contains('hidden')) return; // clic sur l'image = zoom (géré ailleurs)
+  if (!img.classList.contains('hidden')) return;
   document.getElementById('photo-file-input').click();
 });
 
@@ -1088,7 +1083,6 @@ function renderInfractionItem(r) {
   return li;
 }
 
-// ── Formulaire d'ajout d'infraction ──
 async function loadArticlesCache() {
   try {
     articlesCache = await supaGet('articles_code_penal', 'select=*&order=ordre.asc');
@@ -1130,7 +1124,6 @@ document.getElementById('inf-article-search').addEventListener('input', (e) => {
   results.classList.remove('hidden');
 });
 
-// Garde les menus déroulants synchronisés avec l'article choisi via la recherche.
 function syncArticleSelects(art) {
   const catSel = document.getElementById('inf-categorie');
   const artSel = document.getElementById('inf-article');
@@ -1270,7 +1263,6 @@ document.getElementById('infraction-form').addEventListener('submit', async (e) 
   }
 });
 
-// ── Historique global ──
 document.getElementById('hist-statut').addEventListener('change', () => loadHistorique());
 document.getElementById('hist-categorie').addEventListener('change', () => loadHistorique());
 let histSearchTimer = null;
@@ -1319,7 +1311,6 @@ async function loadHistorique() {
   }
 }
 
-// ── Table du Code Pénal ──
 function renderCodePenalTables() {
   const wrap = document.getElementById('code-penal-tables');
   if (!articlesCache.length) { wrap.innerHTML = '<p class="info-text">Chargement...</p>'; loadArticlesCache().then(renderCodePenalTables); return; }
@@ -1350,7 +1341,6 @@ function renderCodePenalTables() {
   }).join('');
 }
 
-// ── Dossiers d'enquête ──
 const DOSSIER_STATUT_LABELS = { ouvert: 'Ouvert', en_cours: 'En cours', clos: 'Clos' };
 
 document.getElementById('dossier-form').addEventListener('submit', async (e) => {
@@ -1544,4 +1534,206 @@ async function loadDossierGallery(id) {
   } catch (e) { console.error(e); }
 }
 
+// ── Formations ──
+const FORMATION_STATUT_LABELS = { ouvert: 'Ouverte', en_cours: 'En cours', clos: 'Validée / Close' };
+
+document.getElementById('formation-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const titre = document.getElementById('formation-titre').value.trim();
+  if (!titre) return;
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  try {
+    await supaPost('formations', {
+      titre,
+      ninja_nom: document.getElementById('formation-ninja').value.trim() || null,
+      description: document.getElementById('formation-description').value.trim() || null,
+      statut: document.getElementById('formation-statut').value,
+      created_by: currentUser.id
+    }, true);
+    logAction('formation.creation', titre);
+    document.getElementById('formation-form').reset();
+    loadFormations();
+  } catch (err) {
+    console.error(err);
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+
+let formationsCache = [];
+let openFormationId = null;
+
+async function loadFormations() {
+  const ul = document.getElementById('formations-list');
+  ul.innerHTML = '<li class="list-empty">Chargement...</li>';
+  try {
+    const rows = await supaGet('formations', 'select=*,agents(nom,prenom)&order=created_at.desc');
+    formationsCache = rows;
+    ul.innerHTML = '';
+    if (rows.length === 0) {
+      ul.innerHTML = '<li class="list-empty">Aucune formation enregistrée pour le moment</li>';
+      return;
+    }
+    rows.forEach(f => {
+      const li = document.createElement('li');
+      const date = new Date(f.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      li.className = 'dossier-folder';
+      li.innerHTML = `
+        <span class="dossier-folder-ico"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg></span>
+        <div class="dossier-folder-info">
+          <div class="infraction-titre">${escapeHtml(f.titre)}</div>
+          <div class="infraction-meta">${f.ninja_nom ? escapeHtml(f.ninja_nom) + ' · ' : ''}${date}</div>
+        </div>
+        <span class="tag dossier-statut-tag dossier-statut-${f.statut}">${FORMATION_STATUT_LABELS[f.statut] || f.statut}</span>`;
+      li.addEventListener('click', () => openFormationModal(f.id));
+      ul.appendChild(li);
+    });
+  } catch (e) {
+    console.error(e);
+    ul.innerHTML = '<li class="list-empty">Erreur de chargement des formations</li>';
+  }
+}
+
+async function openFormationModal(id) {
+  const f = formationsCache.find(x => x.id === id);
+  if (!f) return;
+  openFormationId = id;
+  const date = new Date(f.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const auteur = f.agents ? `${f.agents.prenom} ${f.agents.nom}` : 'agent supprimé';
+  document.getElementById('formation-modal-titre').textContent = f.titre;
+  document.getElementById('formation-modal-meta').textContent = `${f.ninja_nom ? f.ninja_nom + ' · ' : ''}Créée le ${date} par ${auteur}`;
+  document.getElementById('formation-modal-statut').value = f.statut;
+  document.getElementById('formation-modal-description').textContent = f.description || 'Aucune description.';
+  document.getElementById('formation-note-form').reset();
+  document.getElementById('formation-modal-overlay').classList.remove('hidden');
+  await Promise.all([loadFormationNotes(id), loadFormationGallery(id)]);
+}
+
+document.getElementById('formation-modal-close').addEventListener('click', () => {
+  document.getElementById('formation-modal-overlay').classList.add('hidden');
+  openFormationId = null;
+});
+
+document.getElementById('formation-modal-statut').addEventListener('change', async (e) => {
+  if (!openFormationId) return;
+  try {
+    const formation = formationsCache.find(f => f.id === openFormationId);
+    await supaPatch('formations', `id=eq.${openFormationId}`, { statut: e.target.value, updated_at: new Date().toISOString() }, true);
+    logAction('formation.statut', formation ? formation.titre : openFormationId, { statut: e.target.value });
+    loadFormations();
+  } catch (err) { console.error(err); }
+});
+
+document.getElementById('formation-delete-btn').addEventListener('click', async () => {
+  if (!openFormationId) return;
+  if (!confirm('Supprimer définitivement cette formation (notes et photos incluses) ?')) return;
+  try {
+    const formation = formationsCache.find(f => f.id === openFormationId);
+    await supaDelete('formations', `id=eq.${openFormationId}`);
+    logAction('formation.suppression', formation ? formation.titre : openFormationId);
+    document.getElementById('formation-modal-overlay').classList.add('hidden');
+    openFormationId = null;
+    loadFormations();
+  } catch (err) { console.error(err); }
+});
+
+async function loadFormationNotes(id) {
+  const ul = document.getElementById('formation-notes-list');
+  ul.innerHTML = '<li class="list-empty">Chargement...</li>';
+  try {
+    const notes = await supaGet('formation_notes', `formation_id=eq.${id}&select=*,agents(nom,prenom)&order=created_at.desc`);
+    ul.innerHTML = '';
+    if (notes.length === 0) {
+      ul.innerHTML = '<li class="list-empty">Aucune note pour le moment</li>';
+      return;
+    }
+    notes.forEach(n => {
+      const li = document.createElement('li');
+      const date = new Date(n.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const auteur = n.agents ? `${n.agents.prenom} ${n.agents.nom}` : 'agent supprimé';
+      li.innerHTML = `
+        <div class="infraction-meta">${date} · ${escapeHtml(auteur)}</div>
+        <div class="infraction-titre" style="font-weight:400;font-size:13.5px;">${escapeHtml(n.contenu)}</div>`;
+      ul.appendChild(li);
+    });
+  } catch (e) {
+    console.error(e);
+    ul.innerHTML = '<li class="list-empty">Erreur de chargement des notes</li>';
+  }
+}
+
+document.getElementById('formation-note-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!openFormationId) return;
+  const contenu = document.getElementById('formation-note-contenu').value.trim();
+  if (!contenu) return;
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  try {
+    await supaPost('formation_notes', { formation_id: openFormationId, contenu, agent_id: currentUser.id }, true);
+    document.getElementById('formation-note-form').reset();
+    loadFormationNotes(openFormationId);
+  } catch (err) {
+    console.error(err);
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+
+async function loadFormationGallery(id) {
+  const wrap = document.getElementById('formation-modal-gallery');
+  wrap.innerHTML = '';
+  try {
+    const photos = await supaGet('formation_photos', `formation_id=eq.${id}&select=id,photo_data&order=created_at.asc`);
+    photos.forEach(p => {
+      const item = document.createElement('div');
+      item.className = 'dossier-photo-item';
+      const img = document.createElement('img');
+      img.className = 'dossier-photo-thumb';
+      img.src = p.photo_data;
+      img.alt = 'Preuve';
+      img.addEventListener('click', () => {
+        document.getElementById('photo-zoom-img').src = p.photo_data;
+        document.getElementById('photo-zoom-overlay').classList.remove('hidden');
+      });
+      const delBtn = document.createElement('button');
+      delBtn.className = 'dossier-photo-del';
+      delBtn.type = 'button';
+      delBtn.title = 'Supprimer cette photo';
+      delBtn.textContent = '×';
+      delBtn.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        if (!confirm('Supprimer cette photo ?')) return;
+        try {
+          await supaDelete('formation_photos', `id=eq.${p.id}`);
+          loadFormationGallery(id);
+        } catch (err) { console.error(err); }
+      });
+      item.appendChild(img);
+      item.appendChild(delBtn);
+      wrap.appendChild(item);
+    });
+    const addZone = document.createElement('div');
+    addZone.className = 'dossier-photo-add';
+    addZone.id = 'formation-photo-add-zone';
+    addZone.title = 'Cliquer pour choisir une image, ou coller (Ctrl+V)';
+    addZone.textContent = '+ Photo';
+    addZone.addEventListener('click', () => {
+      addZone.classList.add('active');
+      addZone.textContent = 'Colle (Ctrl+V)';
+      document.getElementById('photo-file-input').click();
+    });
+    wrap.appendChild(addZone);
+  } catch (e) { console.error(e); }
+}
+
 initThemeToggle();
+"""
+
+with open('/mnt/data/app.js', 'w', encoding='utf-8') as f:
+    f.write(app_js_code)
+print("app.js généré.")
+
+
+```
