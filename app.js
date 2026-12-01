@@ -43,6 +43,7 @@ const PERMISSION_DEFAULTS = {
   marquer_paye: true,
   supprimer_infraction: false,
   acces_dossiers: false,
+  acces_formations: false, // <-- AJOUT
   acces_gerance: false,
   gerer_agents: false
 };
