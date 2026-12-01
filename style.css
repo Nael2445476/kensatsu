@@ -598,7 +598,7 @@ body {
   background:
     radial-gradient(1100px 650px at 12% -10%, rgba(192,38,45,.10) 0%, transparent 60%),
     radial-gradient(900px 600px at 100% 8%, rgba(22,91,51,.12) 0%, transparent 55%),
-    linear-gradient(170deg, #f7faf8 0%, #e6eee9 45%, #d3e0d8 100%);
+    linear-gradient(170deg, #ffffff 0%, #f6faf7 50%, #e9f1ec 100%);
 }
 body.dark {
   background:
@@ -748,3 +748,23 @@ body.dark .clock { color: #f0d17a; }
 @media (prefers-reduced-motion: reduce) {
   .xmas-bulb { animation: none; }
 }
+
+/* ---------- Blanc / rouge / vert ---------- */
+.panel-section, .auth-form, .stat-card, .status-card { background: rgba(255,255,255,.96); }
+.modal { background: #fff; }
+.search-result, .dossier-folder { background: #fff; }
+h1 { color: var(--xmas-green); }
+body.dark h1 { color: #f1f4f6; }
+.info-text strong { color: var(--red-seal); }
+body.dark .panel-section, body.dark .auth-form, body.dark .stat-card, body.dark .status-card { background: rgba(14,28,21,.94); }
+body.dark .modal { background: #0f1f17; }
+body.dark .search-result, body.dark .dossier-folder { background: #0c1a13; }
+
+/* ---------- Tas de neige en bas de page ---------- */
+body::after {
+  content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: 22px; z-index: 70; pointer-events: none;
+  background: radial-gradient(circle at 20px 22px, #fff 0 16px, transparent 17px) repeat-x;
+  background-size: 40px 22px;
+  filter: drop-shadow(0 -2px 3px rgba(70,100,120,.28));
+}
+body.dark::after { filter: drop-shadow(0 -2px 4px rgba(0,0,0,.5)); }
