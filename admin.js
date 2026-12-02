@@ -91,7 +91,10 @@ const ACTION_LABELS = {
   'dossier.suppression': 'Suppression d\'un dossier',
   'formation.creation': 'Formation créée',
   'formation.statut': 'Changement de statut de formation',
+  'formation.resultat': 'Résultat de formation mis à jour',
   'formation.suppression': 'Suppression d\'une formation',
+  'formation.type.creation': 'Type de formation créé',
+  'formation.type.suppression': 'Suppression d\'un type de formation',
   'agent.inscription': 'Inscription d\'un nouvel agent'
 };
 
@@ -169,6 +172,7 @@ function showAdmin() {
   loadServiceHistorique();
   loadPermissionsTable();
   loadLogs();
+  loadFormationsAdmin();
 }
 
 document.querySelectorAll('.snav').forEach(b => {
@@ -767,6 +771,168 @@ async function loadLogs() {
     hint.style.display = 'block';
     hint.textContent = `Erreur de chargement du journal : ${e.raw || e.message || e}. Vérifie que db_export/11_migration_logs.sql a bien été exécuté.`;
   }
+}
+
+// =====================================================================
+// --- Gestion des formations (catalogue de types + répartition) ---
+// =====================================================================
+let formationTypesAdminCache = [];
+
+async function loadFormationsAdmin() {
+  const hint = document.getElementById('formation-types-missing-hint');
+  try {
+    const [types, formations] = await Promise.all([
+      supaGet('formation_types', 'select=*&order=ordre.asc,nom.asc'),
+      supaGet('formations', 'select=id,statut,type_id,participants,created_by,agents(nom,prenom)')
+    ]);
+    formationTypesAdminCache = types;
+    hint.style.display = 'none';
+    renderFormationTypesTable(types, formations);
+    renderFormationStats(types, formations);
+  } catch (e) {
+    console.error('Module formations indisponible (migration_formations.sql pas encore exécutée ?)', e);
+    hint.style.display = 'block';
+    document.getElementById('formation-types-body').innerHTML = '';
+  }
+}
+
+function renderFormationTypesTable(types, formations) {
+  const tbody = document.getElementById('formation-types-body');
+  tbody.innerHTML = '';
+  if (types.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-row">Aucun type de formation pour le moment</td></tr>';
+    return;
+  }
+  types.forEach(t => {
+    const nbFormations = formations.filter(f => f.type_id === t.id).length;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${escapeHtml(t.nom)}</td>
+      <td>${escapeHtml(t.description || '—')}</td>
+      <td>${t.ordre}</td>
+      <td>${nbFormations}</td>
+      <td><button class="btn-action ftype-delete" data-id="${t.id}" data-nom="${escapeHtml(t.nom)}">Supprimer</button></td>`;
+    tbody.appendChild(tr);
+  });
+  tbody.querySelectorAll('.ftype-delete').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.id;
+      if (!confirm(`Supprimer le type "${btn.dataset.nom}" ? Les formations déjà créées avec ce type seront conservées, simplement sans type affiché.`)) return;
+      try {
+        await supaDelete('formation_types', `id=eq.${id}`);
+        logAdmin('formation.type.suppression', btn.dataset.nom);
+        loadFormationsAdmin();
+      } catch (e) { console.error(e); }
+    });
+  });
+}
+
+document.getElementById('formation-type-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const nom = document.getElementById('ftype-nom').value.trim();
+  if (!nom) return;
+  const errEl = document.getElementById('formation-type-status');
+  errEl.textContent = '';
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  try {
+    await supaPost('formation_types', {
+      nom,
+      description: document.getElementById('ftype-description').value.trim() || null,
+      ordre: Number(document.getElementById('ftype-ordre').value) || 0
+    }, true);
+    logAdmin('formation.type.creation', nom);
+    document.getElementById('formation-type-form').reset();
+    document.getElementById('ftype-ordre').value = 0;
+    loadFormationsAdmin();
+  } catch (err) {
+    console.error(err);
+    errEl.textContent = "Erreur lors de la création du type (la table formation_types existe-t-elle ?).";
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+
+function renderFormationStats(types, formations) {
+  const byStatut = { ouvert: 0, en_cours: 0, clos: 0, annule: 0 };
+  let totalParticipations = 0;
+  let totalValidations = 0;
+  const parType = {};
+  const parFormateur = {};
+  const parAgent = {};
+
+  formations.forEach(f => {
+    byStatut[f.statut] = (byStatut[f.statut] || 0) + 1;
+
+    const typeKey = f.type_id || '__sans_type__';
+    if (!parType[typeKey]) {
+      parType[typeKey] = { nom: f.type_id ? ((types.find(t => t.id === f.type_id) || {}).nom || 'Type supprimé') : 'Sans type', total: 0, ouvert: 0, en_cours: 0, clos: 0, annule: 0 };
+    }
+    parType[typeKey].total++;
+    parType[typeKey][f.statut] = (parType[typeKey][f.statut] || 0) + 1;
+
+    const formateurNom = f.agents ? `${f.agents.prenom} ${f.agents.nom}` : 'Agent supprimé';
+    const formateurKey = f.created_by || formateurNom;
+    if (!parFormateur[formateurKey]) parFormateur[formateurKey] = { nom: formateurNom, formations: 0, participants: 0 };
+    parFormateur[formateurKey].formations++;
+
+    const participants = Array.isArray(f.participants) ? f.participants : [];
+    parFormateur[formateurKey].participants += participants.length;
+    totalParticipations += participants.length;
+
+    participants.forEach(p => {
+      if (!parAgent[p.agent_id]) parAgent[p.agent_id] = { nom: p.nom_complet, suivies: 0, valide: 0, echoue: 0, en_attente: 0 };
+      parAgent[p.agent_id].suivies++;
+      const resultat = p.resultat || 'en_attente';
+      parAgent[p.agent_id][resultat] = (parAgent[p.agent_id][resultat] || 0) + 1;
+      if (resultat === 'valide') totalValidations++;
+    });
+  });
+
+  document.getElementById('fstat-planifiees').textContent = byStatut.ouvert;
+  document.getElementById('fstat-en-cours').textContent = byStatut.en_cours;
+  document.getElementById('fstat-terminees').textContent = byStatut.clos;
+  document.getElementById('fstat-annulees').textContent = byStatut.annule;
+  document.getElementById('fstat-participations').textContent = totalParticipations;
+  document.getElementById('fstat-validations').textContent = totalValidations;
+
+  const typeBody = document.getElementById('formation-par-type-body');
+  const typeRows = Object.values(parType).sort((a, b) => b.total - a.total);
+  typeBody.innerHTML = typeRows.length === 0
+    ? '<tr><td colspan="6" class="empty-row">Aucune formation pour le moment</td></tr>'
+    : typeRows.map(t => `
+      <tr>
+        <td>${escapeHtml(t.nom)}</td>
+        <td>${t.total}</td>
+        <td>${t.ouvert || 0}</td>
+        <td>${t.en_cours || 0}</td>
+        <td>${t.clos || 0}</td>
+        <td>${t.annule || 0}</td>
+      </tr>`).join('');
+
+  const formateurBody = document.getElementById('formation-par-formateur-body');
+  const formateurRows = Object.values(parFormateur).sort((a, b) => b.formations - a.formations);
+  formateurBody.innerHTML = formateurRows.length === 0
+    ? '<tr><td colspan="3" class="empty-row">Aucune formation pour le moment</td></tr>'
+    : formateurRows.map(f => `
+      <tr>
+        <td>${escapeHtml(f.nom)}</td>
+        <td>${f.formations}</td>
+        <td>${f.participants}</td>
+      </tr>`).join('');
+
+  const agentBody = document.getElementById('formation-par-agent-body');
+  const agentRows = Object.values(parAgent).sort((a, b) => b.suivies - a.suivies);
+  agentBody.innerHTML = agentRows.length === 0
+    ? '<tr><td colspan="5" class="empty-row">Aucun participant renseigné pour le moment (ancien format de formations sans liste de participants)</td></tr>'
+    : agentRows.map(a => `
+      <tr>
+        <td>${escapeHtml(a.nom)}</td>
+        <td>${a.suivies}</td>
+        <td>${a.valide || 0}</td>
+        <td>${a.echoue || 0}</td>
+        <td>${a.en_attente || 0}</td>
+      </tr>`).join('');
 }
 
 initThemeToggle();
