@@ -42,6 +42,7 @@
           <button class="snav" data-group="compta"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.2c0-1.2 1.1-2.2 2.5-2.2s2.5.9 2.5 2c0 2.6-5 1.4-5 4 0 1.1 1.1 2 2.5 2s2.5-1 2.5-2.2"/></svg> Comptabilité</button>
           <button class="snav" data-group="service-histo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 9.5h16"/><path d="M8 3v3.5M16 3v3.5"/><path d="M9 13.5h2v3H9z"/></svg> Service</button>
           <button class="snav" data-group="agents"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 6.2a3 3 0 0 1 0 5.6"/><path d="M17.5 19a5.5 5.5 0 0 0-3-4.9"/></svg> Agents</button>
+          <button class="snav" data-group="formations-admin"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg> Formations</button>
           <button class="snav" data-group="permissions"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Permissions</button>
           <button class="snav" data-group="logs"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h7M9 13.5h7M9 17h4"/></svg> Journal</button>
         </nav>
@@ -188,6 +189,61 @@
                 <table class="data-table">
                   <thead><tr><th>Agent</th><th>Rôle actuel</th><th>Attribuer</th><th>Enquêteur</th><th>Formateur</th><th>Statut</th><th></th></tr></thead>
                   <tbody id="agents-body"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <!-- GROUPE FORMATIONS (ADMIN) -->
+          <div class="group-panel" data-group="formations-admin">
+            <section class="panel-section">
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg> Catalogue des types de formation</h3>
+              <p class="info-text">Les types créés ici apparaissent dans le menu déroulant du formulaire de création d'une formation (onglet Formations du registre).</p>
+              <form id="formation-type-form" class="form-grid" style="grid-template-columns:2fr 3fr 1fr auto;align-items:end;">
+                <div class="field"><label>Nom</label><input type="text" id="ftype-nom" maxlength="120" required></div>
+                <div class="field"><label>Description (optionnel)</label><input type="text" id="ftype-description" maxlength="300"></div>
+                <div class="field"><label>Ordre</label><input type="number" id="ftype-ordre" value="0" style="width:70px;"></div>
+                <button type="submit" class="btn-primary" style="width:auto;padding:10px 18px;">Ajouter</button>
+              </form>
+              <p id="formation-type-status" class="error"></p>
+              <div class="table-wrapper" style="margin-top:12px;">
+                <table class="data-table">
+                  <thead><tr><th>Nom</th><th>Description</th><th>Ordre</th><th>Formations</th><th></th></tr></thead>
+                  <tbody id="formation-types-body"></tbody>
+                </table>
+              </div>
+              <p class="info-text" id="formation-types-missing-hint" style="display:none;">Table "formation_types" pas encore créée — exécute migration_formations.sql dans l'éditeur SQL Supabase.</p>
+            </section>
+
+            <section class="panel-section">
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M11 20V4M18 20v-7"/></svg> Répartition des formations</h3>
+              <div class="stat-grid">
+                <div class="stat-card"><div class="stat-value" id="fstat-planifiees">0</div><div class="stat-label">Planifiées</div></div>
+                <div class="stat-card"><div class="stat-value" id="fstat-en-cours">0</div><div class="stat-label">En cours</div></div>
+                <div class="stat-card"><div class="stat-value" id="fstat-terminees">0</div><div class="stat-label">Terminées</div></div>
+                <div class="stat-card"><div class="stat-value" id="fstat-annulees">0</div><div class="stat-label">Annulées</div></div>
+                <div class="stat-card"><div class="stat-value" id="fstat-participations">0</div><div class="stat-label">Participations au total</div></div>
+                <div class="stat-card"><div class="stat-value" id="fstat-validations">0</div><div class="stat-label">Validées</div></div>
+              </div>
+              <h3 style="margin-top:18px;">Par type de formation</h3>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Type</th><th>Total</th><th>Planifiées</th><th>En cours</th><th>Terminées</th><th>Annulées</th></tr></thead>
+                  <tbody id="formation-par-type-body"></tbody>
+                </table>
+              </div>
+              <h3 style="margin-top:18px;">Par formateur</h3>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Formateur</th><th>Formations créées</th><th>Participants formés</th></tr></thead>
+                  <tbody id="formation-par-formateur-body"></tbody>
+                </table>
+              </div>
+              <h3 style="margin-top:18px;">Par agent formé</h3>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Agent</th><th>Formations suivies</th><th>Validées</th><th>Échouées</th><th>En attente</th></tr></thead>
+                  <tbody id="formation-par-agent-body"></tbody>
                 </table>
               </div>
             </section>
