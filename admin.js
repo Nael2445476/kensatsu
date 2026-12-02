@@ -776,6 +776,9 @@ async function loadLogs() {
 // =====================================================================
 // --- Gestion des formations (catalogue de types + répartition) ---
 // =====================================================================
+// Le catalogue des types se gère désormais depuis le registre (app.js,
+// réservé aux formateurs haut gradés) — la gérance se contente de lire
+// la table pour nommer les types dans les tableaux de répartition.
 let formationTypesAdminCache = [];
 
 async function loadFormationsAdmin() {
@@ -787,71 +790,12 @@ async function loadFormationsAdmin() {
     ]);
     formationTypesAdminCache = types;
     hint.style.display = 'none';
-    renderFormationTypesTable(types, formations);
     renderFormationStats(types, formations);
   } catch (e) {
     console.error('Module formations indisponible (migration_formations.sql pas encore exécutée ?)', e);
     hint.style.display = 'block';
-    document.getElementById('formation-types-body').innerHTML = '';
   }
 }
-
-function renderFormationTypesTable(types, formations) {
-  const tbody = document.getElementById('formation-types-body');
-  tbody.innerHTML = '';
-  if (types.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" class="empty-row">Aucun type de formation pour le moment</td></tr>';
-    return;
-  }
-  types.forEach(t => {
-    const nbFormations = formations.filter(f => f.type_id === t.id).length;
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${escapeHtml(t.nom)}</td>
-      <td>${escapeHtml(t.description || '—')}</td>
-      <td>${t.ordre}</td>
-      <td>${nbFormations}</td>
-      <td><button class="btn-action ftype-delete" data-id="${t.id}" data-nom="${escapeHtml(t.nom)}">Supprimer</button></td>`;
-    tbody.appendChild(tr);
-  });
-  tbody.querySelectorAll('.ftype-delete').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const id = btn.dataset.id;
-      if (!confirm(`Supprimer le type "${btn.dataset.nom}" ? Les formations déjà créées avec ce type seront conservées, simplement sans type affiché.`)) return;
-      try {
-        await supaDelete('formation_types', `id=eq.${id}`);
-        logAdmin('formation.type.suppression', btn.dataset.nom);
-        loadFormationsAdmin();
-      } catch (e) { console.error(e); }
-    });
-  });
-}
-
-document.getElementById('formation-type-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const nom = document.getElementById('ftype-nom').value.trim();
-  if (!nom) return;
-  const errEl = document.getElementById('formation-type-status');
-  errEl.textContent = '';
-  const submitBtn = e.target.querySelector('button[type="submit"]');
-  submitBtn.disabled = true;
-  try {
-    await supaPost('formation_types', {
-      nom,
-      description: document.getElementById('ftype-description').value.trim() || null,
-      ordre: Number(document.getElementById('ftype-ordre').value) || 0
-    }, true);
-    logAdmin('formation.type.creation', nom);
-    document.getElementById('formation-type-form').reset();
-    document.getElementById('ftype-ordre').value = 0;
-    loadFormationsAdmin();
-  } catch (err) {
-    console.error(err);
-    errEl.textContent = "Erreur lors de la création du type (la table formation_types existe-t-elle ?).";
-  } finally {
-    submitBtn.disabled = false;
-  }
-});
 
 function renderFormationStats(types, formations) {
   const byStatut = { ouvert: 0, en_cours: 0, clos: 0, annule: 0 };
