@@ -1569,6 +1569,13 @@ const FORMATION_STATUT_LABELS = { ouvert: 'Planifiée', en_cours: 'En cours', cl
 const FORMATION_RESULTAT_LABELS = { en_attente: 'En attente', valide: 'Validé', echoue: 'Échoué' };
 
 // --- Catalogue des types de formation (table formation_types) ---
+// Gestion (ajout/suppression) réservée aux formateurs haut gradés ;
+// tous les formateurs/gérance voient le menu déroulant qui en découle.
+const FORMATION_CATALOGUE_GRADES = ['commandant', 'co_gerant', 'gerant'];
+function canManageFormationCatalogue() {
+  return !!(currentUser && hasSpecialisation('formateur') && FORMATION_CATALOGUE_GRADES.includes(currentUser.role));
+}
+
 let formationTypesCache = [];
 async function loadFormationTypes() {
   try {
@@ -1587,11 +1594,79 @@ async function loadFormationTypes() {
     filterSel.innerHTML = '<option value="">Tous les types</option>';
     formationTypesCache.forEach(t => filterSel.insertAdjacentHTML('beforeend', `<option value="${t.id}">${escapeHtml(t.nom)}</option>`));
   }
+
+  const catalogueSection = document.getElementById('formation-catalogue-section');
+  if (catalogueSection) catalogueSection.classList.toggle('hidden', !canManageFormationCatalogue());
+  renderFormationTypesCatalogue();
 }
 function formationTypeNom(id) {
   const t = formationTypesCache.find(x => x.id === id);
   return t ? t.nom : null;
 }
+
+// --- Liste du catalogue + suppression (visible uniquement si canManageFormationCatalogue()) ---
+function renderFormationTypesCatalogue() {
+  const ul = document.getElementById('formation-types-list');
+  if (!ul) return;
+  ul.innerHTML = '';
+  if (formationTypesCache.length === 0) {
+    ul.innerHTML = '<li class="list-empty">Aucun type de formation pour le moment</li>';
+    return;
+  }
+  formationTypesCache.forEach(t => {
+    const nbFormations = formationsCache.filter(f => f.type_id === t.id).length;
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <div class="dossier-folder-info">
+        <div class="infraction-titre">${escapeHtml(t.nom)}</div>
+        <div class="infraction-meta">${t.description ? escapeHtml(t.description) + ' · ' : ''}${nbFormations} formation${nbFormations > 1 ? 's' : ''}</div>
+      </div>
+      <button type="button" class="btn-delete-inf ftype-delete" data-id="${t.id}" data-nom="${escapeHtml(t.nom)}" style="margin-top:0;">Supprimer</button>`;
+    li.style.display = 'flex';
+    li.style.alignItems = 'center';
+    li.style.justifyContent = 'space-between';
+    li.style.gap = '10px';
+    ul.appendChild(li);
+  });
+  ul.querySelectorAll('.ftype-delete').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.id;
+      if (!confirm(`Supprimer le type "${btn.dataset.nom}" ? Les formations déjà créées avec ce type seront conservées, simplement sans type affiché.`)) return;
+      try {
+        await supaDelete('formation_types', `id=eq.${id}`);
+        logAction('formation.type.suppression', btn.dataset.nom);
+        loadFormationTypes();
+      } catch (e) { console.error(e); }
+    });
+  });
+}
+
+document.getElementById('formation-type-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!canManageFormationCatalogue()) return;
+  const nom = document.getElementById('ftype-nom').value.trim();
+  if (!nom) return;
+  const errEl = document.getElementById('formation-type-status');
+  errEl.textContent = '';
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  try {
+    await supaPost('formation_types', {
+      nom,
+      description: document.getElementById('ftype-description').value.trim() || null,
+      ordre: Number(document.getElementById('ftype-ordre').value) || 0
+    }, true);
+    logAction('formation.type.creation', nom);
+    document.getElementById('formation-type-form').reset();
+    document.getElementById('ftype-ordre').value = 0;
+    loadFormationTypes();
+  } catch (err) {
+    console.error(err);
+    errEl.textContent = "Erreur lors de la création du type (la table formation_types existe-t-elle ?).";
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
 
 // --- Liste des agents pouvant être inscrits comme participants ---
 let formationAgentsCache = [];
@@ -1678,6 +1753,7 @@ async function loadFormations() {
     const rows = await supaGet('formations', 'select=*,agents(nom,prenom)&order=created_at.desc');
     formationsCache = rows;
     applyFormationFilters();
+    renderFormationTypesCatalogue();
   } catch (e) {
     console.error(e);
     ul.innerHTML = '<li class="list-empty">Erreur de chargement des formations</li>';
