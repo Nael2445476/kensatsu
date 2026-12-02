@@ -228,7 +228,7 @@ async function showDashboard() {
   await loadPermissions();
   document.getElementById('gerance-link').style.display = can('acces_gerance') ? 'inline-flex' : 'none';
   document.getElementById('dossiers-nav').style.display = (hasSpecialisation('enquete') || can('acces_dossiers')) ? 'inline-flex' : 'none';
-  document.getElementById('formations-nav').style.display = (hasSpecialisation('formateur') || can('acces_formations')) ? 'inline-flex' : 'none';
+  document.getElementById('formations-nav').style.display = (hasSpecialisation('formateur') || can('acces_formations') || canManageFormationCatalogue()) ? 'inline-flex' : 'none';
   document.getElementById('formations-sup-nav').style.display = (hasSpecialisation('formateur_sup') || can('acces_formations')) ? 'inline-flex' : 'none';
   updateClock();
   clockInterval = setInterval(updateClock, 1000);
@@ -1575,7 +1575,7 @@ const FORMATION_RESULTAT_LABELS = { en_attente: 'En attente', valide: 'Validé',
 // tous les formateurs/gérance voient le menu déroulant qui en découle.
 const FORMATION_CATALOGUE_GRADES = ['capitaine', 'commandant', 'co_gerant', 'gerant'];
 function canManageFormationCatalogue() {
-  return !!(currentUser && hasSpecialisation('formateur') && FORMATION_CATALOGUE_GRADES.includes(currentUser.role));
+  return !!(currentUser && FORMATION_CATALOGUE_GRADES.includes(currentUser.role));
 }
 
 let formationTypesCache = [];
