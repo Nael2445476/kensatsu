@@ -148,8 +148,9 @@ function generateTempSceau() {
 }
 
 // --- Thème clair / sombre (identique sur les deux pages) ---
+// Sombre par défaut : le clair n'est appliqué que si le visiteur l'a choisi.
 function initThemeToggle() {
-  if (localStorage.getItem('kensatsu_theme') === 'dark') document.body.classList.add('dark');
+  if (localStorage.getItem('kensatsu_theme') !== 'light') document.body.classList.add('dark');
   const ICO_SUN = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4 19 19M19 5l-1.6 1.6M6.6 17.4 5 19"/></svg>';
   const ICO_MOON = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13.5A7.5 7.5 0 1 1 10.5 4 6 6 0 0 0 20 13.5Z"/></svg>';
   const tbtn = document.getElementById('theme-toggle');
