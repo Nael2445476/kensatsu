@@ -60,6 +60,7 @@
           <button class="snav" data-group="code-penal"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg> Code Pénal</button>
           <button class="snav" data-group="dossiers" id="dossiers-nav" style="display:none;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/></svg> Dossiers d'enquête</button>
           <button class="snav" data-group="formations" id="formations-nav" style="display:none;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg> Formations</button>
+          <button class="snav" data-group="formations-sup" id="formations-sup-nav" style="display:none;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z"/><path d="M8 7h8M8 11h6"/></svg> Formations supplémentaires</button>
         </nav>
         <div class="sidebar-foot">
           <div class="sidebar-user"><span id="user-name"></span><span id="user-role" class="role-badge"></span></div>
@@ -325,6 +326,74 @@
               </div>
             </section>
           </div>
+
+          <!-- GROUPE FORMATIONS SUPPLEMENTAIRES -->
+          <div class="group-panel" data-group="formations-sup">
+            <section class="panel-section">
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z"/><path d="M8 7h8M8 11h6"/></svg> Suivi des cours des agents</h3>
+              <p class="info-text">Liste de tous les agents (mise à jour automatique à chaque nouvelle inscription). Un agent doit avoir validé le <strong>Cours 1</strong> et le <strong>Cours 2</strong> pour pouvoir monter en rang : sans ces deux cases cochées, la promotion est bloquée dans la gérance.</p>
+              <p class="info-text" id="sup-cours-missing-hint" style="display:none;">Colonnes de suivi introuvables — exécute 12_migration_cours.sql dans l'éditeur SQL Supabase.</p>
+              <div class="stat-grid">
+                <div class="stat-card"><div class="stat-value" id="sup-stat-total">0</div><div class="stat-label">Agents suivis</div></div>
+                <div class="stat-card"><div class="stat-value" id="sup-stat-c1">0</div><div class="stat-label">Cours 1 validé</div></div>
+                <div class="stat-card"><div class="stat-value" id="sup-stat-c2">0</div><div class="stat-label">Cours 2 validé</div></div>
+                <div class="stat-card"><div class="stat-value" id="sup-stat-ok">0</div><div class="stat-label">Éligibles à la promotion</div></div>
+              </div>
+              <div class="plaintes-list-header" style="margin-top:14px;">
+                <span class="plaintes-list-count" id="sup-cours-count"></span>
+                <div class="plaintes-filters">
+                  <input type="text" id="sup-cours-search" placeholder="Rechercher un agent..." maxlength="60" autocomplete="off">
+                  <select id="sup-cours-filtre">
+                    <option value="">Tous les agents</option>
+                    <option value="incomplet">Cours manquants</option>
+                    <option value="complet">Cours complets</option>
+                  </select>
+                  <button type="button" id="sup-cours-copy" class="btn-sm">Copier le rapport</button>
+                </div>
+              </div>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Agent</th><th>Grade</th><th style="text-align:center;">Cours 1</th><th style="text-align:center;">Cours 2</th><th>Promotion</th><th>Dernière mise à jour</th></tr></thead>
+                  <tbody id="sup-cours-body"></tbody>
+                </table>
+              </div>
+              <p id="sup-cours-status" class="error"></p>
+            </section>
+
+            <section class="panel-section">
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M11 20V4M18 20v-7"/></svg> Répartition des formations</h3>
+              <p class="info-text" id="sup-types-missing-hint" style="display:none;">Table "formation_types" introuvable — exécute migration_formations.sql dans l'éditeur SQL Supabase.</p>
+              <div class="stat-grid">
+                <div class="stat-card"><div class="stat-value" id="sfstat-planifiees">0</div><div class="stat-label">Planifiées</div></div>
+                <div class="stat-card"><div class="stat-value" id="sfstat-en-cours">0</div><div class="stat-label">En cours</div></div>
+                <div class="stat-card"><div class="stat-value" id="sfstat-terminees">0</div><div class="stat-label">Terminées</div></div>
+                <div class="stat-card"><div class="stat-value" id="sfstat-annulees">0</div><div class="stat-label">Annulées</div></div>
+                <div class="stat-card"><div class="stat-value" id="sfstat-participations">0</div><div class="stat-label">Participations au total</div></div>
+                <div class="stat-card"><div class="stat-value" id="sfstat-validations">0</div><div class="stat-label">Validées</div></div>
+              </div>
+              <h3 style="margin-top:18px;">Par type de formation</h3>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Type</th><th>Total</th><th>Planifiées</th><th>En cours</th><th>Terminées</th><th>Annulées</th></tr></thead>
+                  <tbody id="sf-par-type-body"></tbody>
+                </table>
+              </div>
+              <h3 style="margin-top:18px;">Par formateur</h3>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Formateur</th><th>Formations créées</th><th>Participants formés</th></tr></thead>
+                  <tbody id="sf-par-formateur-body"></tbody>
+                </table>
+              </div>
+              <h3 style="margin-top:18px;">Par agent formé</h3>
+              <div class="table-wrapper">
+                <table class="data-table">
+                  <thead><tr><th>Agent</th><th>Formations suivies</th><th>Validées</th><th>Échouées</th><th>En attente</th></tr></thead>
+                  <tbody id="sf-par-agent-body"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
         </main>
       </div>
     </div>
@@ -583,7 +652,7 @@
 })();
 
 </script>
-  <script src="common.js?v=25"></script>
-  <script src="app.js?v=27"></script>
+  <script src="common.js?v=26"></script>
+  <script src="app.js?v=28"></script>
 </body>
 </html>
