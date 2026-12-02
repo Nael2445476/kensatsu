@@ -229,7 +229,7 @@ async function showDashboard() {
   document.getElementById('gerance-link').style.display = can('acces_gerance') ? 'inline-flex' : 'none';
   document.getElementById('dossiers-nav').style.display = (hasSpecialisation('enquete') || can('acces_dossiers')) ? 'inline-flex' : 'none';
   document.getElementById('formations-nav').style.display = (hasSpecialisation('formateur') || can('acces_formations')) ? 'inline-flex' : 'none';
-  document.getElementById('formations-sup-nav').style.display = (hasSpecialisation('formateur') || can('acces_formations')) ? 'inline-flex' : 'none';
+  document.getElementById('formations-sup-nav').style.display = (hasSpecialisation('formateur_sup') || can('acces_formations')) ? 'inline-flex' : 'none';
   updateClock();
   clockInterval = setInterval(updateClock, 1000);
   showGroup('service');
@@ -2003,7 +2003,7 @@ async function loadFormationGallery(id) {
 // Un agent doit avoir validé les deux cours pour pouvoir être promu (blocage côté gérance).
 let supAgentsCache = [];
 function canEditCours() {
-  return !!(currentUser && (hasSpecialisation('formateur') || can('acces_formations')));
+  return !!(currentUser && (hasSpecialisation('formateur_sup') || can('acces_formations')));
 }
 function supCoursComplet(a) { return !!(a.cours1 && a.cours2); }
 
