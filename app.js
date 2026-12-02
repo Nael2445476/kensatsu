@@ -229,6 +229,7 @@ async function showDashboard() {
   document.getElementById('gerance-link').style.display = can('acces_gerance') ? 'inline-flex' : 'none';
   document.getElementById('dossiers-nav').style.display = (hasSpecialisation('enquete') || can('acces_dossiers')) ? 'inline-flex' : 'none';
   document.getElementById('formations-nav').style.display = (hasSpecialisation('formateur') || can('acces_formations')) ? 'inline-flex' : 'none';
+  document.getElementById('formations-sup-nav').style.display = (hasSpecialisation('formateur') || can('acces_formations')) ? 'inline-flex' : 'none';
   updateClock();
   clockInterval = setInterval(updateClock, 1000);
   showGroup('service');
@@ -248,6 +249,7 @@ function showGroup(name) {
   if (name === 'registre') loadRegistreCasiers();
   if (name === 'dossiers') loadDossiers();
   if (name === 'formations') { loadFormationTypes(); loadFormationAgents(); loadFormations(); }
+  if (name === 'formations-sup') loadFormationsSup();
   if (name === 'service') loadServiceList();
   if (name === 'plaintes') loadPlaintes();
 }
@@ -1995,5 +1997,201 @@ async function loadFormationGallery(id) {
   } catch (e) { console.error(e); }
 }
 
+
+
+// ── Formations supplémentaires : suivi Cours 1 / Cours 2 + répartition ──
+// Un agent doit avoir validé les deux cours pour pouvoir être promu (blocage côté gérance).
+let supAgentsCache = [];
+function canEditCours() {
+  return !!(currentUser && (hasSpecialisation('formateur') || can('acces_formations')));
+}
+function supCoursComplet(a) { return !!(a.cours1 && a.cours2); }
+
+function loadFormationsSup() {
+  loadSupCours();
+  loadSupRepartition();
+}
+
+async function loadSupCours() {
+  const hint = document.getElementById('sup-cours-missing-hint');
+  const body = document.getElementById('sup-cours-body');
+  try {
+    supAgentsCache = await supaGet('agents', 'select=id,nom,prenom,role,actif,cours1,cours2,cours_maj_par,cours_maj_at&order=nom.asc,prenom.asc');
+    hint.style.display = 'none';
+  } catch (e) {
+    console.error('Suivi des cours indisponible (migration 12_migration_cours.sql pas exécutée ?)', e);
+    supAgentsCache = [];
+    hint.style.display = 'block';
+    body.innerHTML = '';
+    return;
+  }
+  renderSupCours();
+}
+
+function supCoursFiltered() {
+  const q = (document.getElementById('sup-cours-search').value || '').trim().toLowerCase();
+  const f = document.getElementById('sup-cours-filtre').value;
+  return supAgentsCache.filter(a => a.actif !== false).filter(a => {
+    if (q && !`${a.prenom} ${a.nom}`.toLowerCase().includes(q)) return false;
+    if (f === 'complet' && !supCoursComplet(a)) return false;
+    if (f === 'incomplet' && supCoursComplet(a)) return false;
+    return true;
+  });
+}
+
+function renderSupCours() {
+  const actifs = supAgentsCache.filter(a => a.actif !== false);
+  document.getElementById('sup-stat-total').textContent = actifs.length;
+  document.getElementById('sup-stat-c1').textContent = actifs.filter(a => a.cours1).length;
+  document.getElementById('sup-stat-c2').textContent = actifs.filter(a => a.cours2).length;
+  document.getElementById('sup-stat-ok').textContent = actifs.filter(supCoursComplet).length;
+
+  const rows = supCoursFiltered();
+  document.getElementById('sup-cours-count').textContent = `${rows.length} agent${rows.length > 1 ? 's' : ''}`;
+  const body = document.getElementById('sup-cours-body');
+  const editable = canEditCours();
+  if (rows.length === 0) {
+    body.innerHTML = '<tr><td colspan="6" class="empty-row">Aucun agent</td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(a => {
+    const maj = a.cours_maj_at
+      ? `${new Date(a.cours_maj_at).toLocaleDateString('fr-FR')}${a.cours_maj_par ? ' — ' + escapeHtml(a.cours_maj_par) : ''}`
+      : '—';
+    return `
+      <tr>
+        <td>${escapeHtml(a.prenom)} ${escapeHtml(a.nom)}</td>
+        <td><span class="role-badge ${a.role}">${AGENT_ROLE_LABELS[a.role] || a.role}</span></td>
+        <td style="text-align:center;"><input type="checkbox" class="sup-cours-check" data-id="${a.id}" data-cours="cours1"${a.cours1 ? ' checked' : ''}${editable ? '' : ' disabled'}></td>
+        <td style="text-align:center;"><input type="checkbox" class="sup-cours-check" data-id="${a.id}" data-cours="cours2"${a.cours2 ? ' checked' : ''}${editable ? '' : ' disabled'}></td>
+        <td>${supCoursComplet(a) ? '<span class="badge-actif en-cours">Éligible</span>' : '<span class="badge-actif termine">Bloquée</span>'}</td>
+        <td style="color:var(--text-light);">${maj}</td>
+      </tr>`;
+  }).join('');
+
+  body.querySelectorAll('.sup-cours-check').forEach(chk => {
+    chk.addEventListener('change', async () => {
+      const agent = supAgentsCache.find(x => x.id === chk.dataset.id);
+      if (!agent) return;
+      const champ = chk.dataset.cours;
+      const status = document.getElementById('sup-cours-status');
+      status.textContent = '';
+      const maj = { [champ]: chk.checked, cours_maj_par: `${currentUser.prenom} ${currentUser.nom}`, cours_maj_at: new Date().toISOString() };
+      try {
+        await supaPatch('agents', `id=eq.${agent.id}`, maj, true);
+        Object.assign(agent, maj);
+        logAction('agent.cours', `${agent.prenom} ${agent.nom}`, { cours: champ === 'cours1' ? 'Cours 1' : 'Cours 2', valide: chk.checked });
+        renderSupCours();
+      } catch (e) {
+        console.error(e);
+        chk.checked = !chk.checked;
+        status.textContent = 'Erreur lors de la mise à jour.';
+      }
+    });
+  });
+}
+
+document.getElementById('sup-cours-search').addEventListener('input', () => renderSupCours());
+document.getElementById('sup-cours-filtre').addEventListener('change', () => renderSupCours());
+
+// Rapport texte copiable : synthèse + liste des agents à qui il manque des cours
+document.getElementById('sup-cours-copy').addEventListener('click', async () => {
+  const actifs = supAgentsCache.filter(a => a.actif !== false);
+  const ok = actifs.filter(supCoursComplet);
+  const manquants = actifs.filter(a => !supCoursComplet(a));
+  const lignes = [
+    `Rapport des cours — ${new Date().toLocaleDateString('fr-FR')}`,
+    `Agents : ${actifs.length} | Cours 1 : ${actifs.filter(a => a.cours1).length}/${actifs.length} | Cours 2 : ${actifs.filter(a => a.cours2).length}/${actifs.length} | Éligibles à la promotion : ${ok.length}`,
+    '',
+    'Cours manquants :',
+    ...(manquants.length ? manquants.map(a => `- ${a.prenom} ${a.nom} (${AGENT_ROLE_LABELS[a.role] || a.role}) : ${[!a.cours1 && 'Cours 1', !a.cours2 && 'Cours 2'].filter(Boolean).join(' + ')}`) : ['- Aucun'])
+  ];
+  const status = document.getElementById('sup-cours-status');
+  try {
+    await navigator.clipboard.writeText(lignes.join('\n'));
+    status.textContent = '';
+    const btn = document.getElementById('sup-cours-copy');
+    const old = btn.textContent;
+    btn.textContent = 'Copié ✓';
+    setTimeout(() => { btn.textContent = old; }, 1500);
+  } catch (e) {
+    status.textContent = 'Copie impossible (autorisation du navigateur).';
+  }
+});
+
+// --- Répartition des formations (même contenu que la catégorie Formations de la gérance) ---
+async function loadSupRepartition() {
+  const hint = document.getElementById('sup-types-missing-hint');
+  try {
+    const [types, formations] = await Promise.all([
+      supaGet('formation_types', 'select=*&order=ordre.asc,nom.asc'),
+      supaGet('formations', 'select=id,statut,type_id,participants,created_by,agents(nom,prenom)')
+    ]);
+    hint.style.display = 'none';
+    renderSupRepartition(types, formations);
+  } catch (e) {
+    console.error('Répartition des formations indisponible', e);
+    hint.style.display = 'block';
+  }
+}
+
+function renderSupRepartition(types, formations) {
+  const byStatut = { ouvert: 0, en_cours: 0, clos: 0, annule: 0 };
+  let totalParticipations = 0;
+  let totalValidations = 0;
+  const parType = {};
+  const parFormateur = {};
+  const parAgent = {};
+
+  formations.forEach(f => {
+    byStatut[f.statut] = (byStatut[f.statut] || 0) + 1;
+
+    const typeKey = f.type_id || '__sans_type__';
+    if (!parType[typeKey]) {
+      parType[typeKey] = { nom: f.type_id ? ((types.find(t => t.id === f.type_id) || {}).nom || 'Type supprimé') : 'Sans type', total: 0, ouvert: 0, en_cours: 0, clos: 0, annule: 0 };
+    }
+    parType[typeKey].total++;
+    parType[typeKey][f.statut] = (parType[typeKey][f.statut] || 0) + 1;
+
+    const formateurNom = f.agents ? `${f.agents.prenom} ${f.agents.nom}` : 'Agent supprimé';
+    const formateurKey = f.created_by || formateurNom;
+    if (!parFormateur[formateurKey]) parFormateur[formateurKey] = { nom: formateurNom, formations: 0, participants: 0 };
+    parFormateur[formateurKey].formations++;
+
+    const participants = Array.isArray(f.participants) ? f.participants : [];
+    parFormateur[formateurKey].participants += participants.length;
+    totalParticipations += participants.length;
+
+    participants.forEach(p => {
+      if (!parAgent[p.agent_id]) parAgent[p.agent_id] = { nom: p.nom_complet, suivies: 0, valide: 0, echoue: 0, en_attente: 0 };
+      parAgent[p.agent_id].suivies++;
+      const resultat = p.resultat || 'en_attente';
+      parAgent[p.agent_id][resultat] = (parAgent[p.agent_id][resultat] || 0) + 1;
+      if (resultat === 'valide') totalValidations++;
+    });
+  });
+
+  document.getElementById('sfstat-planifiees').textContent = byStatut.ouvert;
+  document.getElementById('sfstat-en-cours').textContent = byStatut.en_cours;
+  document.getElementById('sfstat-terminees').textContent = byStatut.clos;
+  document.getElementById('sfstat-annulees').textContent = byStatut.annule;
+  document.getElementById('sfstat-participations').textContent = totalParticipations;
+  document.getElementById('sfstat-validations').textContent = totalValidations;
+
+  const typeRows = Object.values(parType).sort((x, y) => y.total - x.total);
+  document.getElementById('sf-par-type-body').innerHTML = typeRows.length === 0
+    ? '<tr><td colspan="6" class="empty-row">Aucune formation pour le moment</td></tr>'
+    : typeRows.map(t => `<tr><td>${escapeHtml(t.nom)}</td><td>${t.total}</td><td>${t.ouvert || 0}</td><td>${t.en_cours || 0}</td><td>${t.clos || 0}</td><td>${t.annule || 0}</td></tr>`).join('');
+
+  const formateurRows = Object.values(parFormateur).sort((x, y) => y.formations - x.formations);
+  document.getElementById('sf-par-formateur-body').innerHTML = formateurRows.length === 0
+    ? '<tr><td colspan="3" class="empty-row">Aucune formation pour le moment</td></tr>'
+    : formateurRows.map(f => `<tr><td>${escapeHtml(f.nom)}</td><td>${f.formations}</td><td>${f.participants}</td></tr>`).join('');
+
+  const agentRows = Object.values(parAgent).sort((x, y) => y.suivies - x.suivies);
+  document.getElementById('sf-par-agent-body').innerHTML = agentRows.length === 0
+    ? '<tr><td colspan="5" class="empty-row">Aucun participant renseigné pour le moment</td></tr>'
+    : agentRows.map(r => `<tr><td>${escapeHtml(r.nom)}</td><td>${r.suivies}</td><td>${r.valide || 0}</td><td>${r.echoue || 0}</td><td>${r.en_attente || 0}</td></tr>`).join('');
+}
 
 initThemeToggle();
