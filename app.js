@@ -1573,7 +1573,7 @@ const FORMATION_RESULTAT_LABELS = { en_attente: 'En attente', valide: 'Validé',
 // --- Catalogue des types de formation (table formation_types) ---
 // Gestion (ajout/suppression) réservée aux formateurs haut gradés ;
 // tous les formateurs/gérance voient le menu déroulant qui en découle.
-const FORMATION_CATALOGUE_GRADES = ['commandant', 'co_gerant', 'gerant'];
+const FORMATION_CATALOGUE_GRADES = ['capitaine', 'commandant', 'co_gerant', 'gerant'];
 function canManageFormationCatalogue() {
   return !!(currentUser && hasSpecialisation('formateur') && FORMATION_CATALOGUE_GRADES.includes(currentUser.role));
 }
