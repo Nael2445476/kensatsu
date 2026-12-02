@@ -72,7 +72,6 @@ const ACTION_LABELS = {
   'agent.specialisation': 'Spécialisation enquêteur',
   'agent.formateur': 'Grade formateur',
   'agent.formateur_sup': 'Grade formateur supplémentaire',
-  'agent.cours': 'Validation d\'un cours',
   'agent.promotion_bloquee': 'Promotion refusée (cours manquants)',
   'agent.statut': 'Activation / désactivation',
   'agent.suppression': 'Suppression d\'agent',
@@ -255,11 +254,6 @@ async function loadAgents() {
       const isEnqueteur = Array.isArray(a.specialisations) && a.specialisations.includes('enquete');
       const isFormateur = Array.isArray(a.specialisations) && a.specialisations.includes('formateur');
       const isFormateurSup = Array.isArray(a.specialisations) && a.specialisations.includes('formateur_sup');
-      const coursCell = (champ) => !coursDispo
-        ? '<td style="text-align:center;color:var(--text-light);">—</td>'
-        : editable
-          ? `<td style="text-align:center;"><input type="checkbox" class="cours-check" data-id="${a.id}" data-cours="${champ}"${a[champ] ? ' checked' : ''}></td>`
-          : `<td style="text-align:center;">${boolBadge(a[champ])}</td>`;
       tr.innerHTML = editable ? `
         <td>${agentChip(a.prenom, a.nom)}</td>
         <td><span class="role-badge ${a.role}">${ROLE_LABELS[a.role] || a.role}</span></td>
@@ -267,23 +261,18 @@ async function loadAgents() {
         <td style="text-align:center;"><input type="checkbox" class="specialisation-check" data-id="${a.id}"${isEnqueteur ? ' checked' : ''}></td>
         <td style="text-align:center;"><input type="checkbox" class="formateur-check" data-id="${a.id}"${isFormateur ? ' checked' : ''}></td>
         <td style="text-align:center;"><input type="checkbox" class="formateur-sup-check" data-id="${a.id}"${isFormateurSup ? ' checked' : ''}></td>
-        ${coursCell('cours1')}
-        ${coursCell('cours2')}
         <td><button class="btn-toggle-actif ${a.actif ? '' : 'inactif'}" data-id="${a.id}" data-actif="${a.actif}">${a.actif ? 'Actif' : 'Désactivé'}</button></td>
         <td><button class="btn-delete-agent" data-id="${a.id}" data-nom="${escapeHtml(a.prenom)} ${escapeHtml(a.nom)}">Supprimer</button></td>` : `
         <td>${agentChip(a.prenom, a.nom)}</td>
         <td><span class="role-badge ${a.role}">${ROLE_LABELS[a.role] || a.role}</span></td>
-        <td colspan="4" style="color:var(--text-light);">Lecture seule — permission "Gérer les agents" requise</td>
-        ${coursCell('cours1')}
-        ${coursCell('cours2')}
-        <td colspan="2"></td>`;
+        <td colspan="6" style="color:var(--text-light);">Lecture seule — permission "Gérer les agents" requise</td>`;
       tbody.appendChild(tr);
     });
     if (!editable) return;
 
     if (!coursDispo) {
       const warn = document.createElement('tr');
-      warn.innerHTML = '<td colspan="10" style="color:var(--text-light);">Colonnes cours1/cours2 introuvables — exécute 12_migration_cours.sql. En attendant, les promotions ne sont pas bloquées.</td>';
+      warn.innerHTML = '<td colspan="8" style="color:var(--text-light);">Colonnes cours1/cours2 introuvables — exécute 12_migration_cours.sql. En attendant, les promotions ne sont pas bloquées.</td>';
       tbody.appendChild(warn);
     }
 
@@ -314,20 +303,6 @@ async function loadAgents() {
           }
           loadAgents();
         } catch (e) { console.error(e); sel.value = ancienRole; }
-      });
-    });
-
-    tbody.querySelectorAll('.cours-check').forEach(chk => {
-      chk.addEventListener('change', async () => {
-        const agent = agentsList.find(x => x.id === chk.dataset.id);
-        if (!agent) return;
-        const champ = chk.dataset.cours;
-        const maj = { [champ]: chk.checked, cours_maj_par: `${currentUser.prenom} ${currentUser.nom}`, cours_maj_at: new Date().toISOString() };
-        try {
-          await supaPatch('agents', `id=eq.${agent.id}`, maj, true);
-          agent[champ] = chk.checked;
-          logAdmin('agent.cours', `${agent.prenom} ${agent.nom}`, { cours: champ === 'cours1' ? 'Cours 1' : 'Cours 2', valide: chk.checked });
-        } catch (e) { console.error(e); chk.checked = !chk.checked; }
       });
     });
 
