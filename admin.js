@@ -71,6 +71,9 @@ const ACTION_LABELS = {
   'agent.role_change': 'Changement de rôle',
   'agent.specialisation': 'Spécialisation enquêteur',
   'agent.formateur': 'Grade formateur',
+  'agent.formateur_sup': 'Grade formateur supplémentaire',
+  'agent.cours': 'Validation d\'un cours',
+  'agent.promotion_bloquee': 'Promotion refusée (cours manquants)',
   'agent.statut': 'Activation / désactivation',
   'agent.suppression': 'Suppression d\'agent',
   'permission.modification': 'Modification d\'une permission',
@@ -233,7 +236,16 @@ async function loadStats() {
 // --- Gestion des agents ---
 async function loadAgents() {
   try {
-    const agentsList = await supaGet('agents', 'select=id,nom,prenom,role,specialisations,actif&order=nom.asc,prenom.asc');
+    let agentsList;
+    let coursDispo = true;
+    try {
+      agentsList = await supaGet('agents', 'select=id,nom,prenom,role,specialisations,actif,cours1,cours2&order=nom.asc,prenom.asc');
+    } catch (e) {
+      // Colonnes cours1/cours2 absentes (12_migration_cours.sql pas exécutée) : la gérance reste accessible
+      console.error('Colonnes cours1/cours2 introuvables — exécute 12_migration_cours.sql. Le blocage de promotion est désactivé en attendant.', e);
+      coursDispo = false;
+      agentsList = await supaGet('agents', 'select=id,nom,prenom,role,specialisations,actif&order=nom.asc,prenom.asc');
+    }
     const tbody = document.getElementById('agents-body');
     tbody.innerHTML = '';
     const editable = can('gerer_agents');
@@ -242,20 +254,38 @@ async function loadAgents() {
       const options = ROLE_ORDER.map(r => `<option value="${r}"${a.role === r ? ' selected' : ''}>${ROLE_LABELS[r]}</option>`).join('');
       const isEnqueteur = Array.isArray(a.specialisations) && a.specialisations.includes('enquete');
       const isFormateur = Array.isArray(a.specialisations) && a.specialisations.includes('formateur');
+      const isFormateurSup = Array.isArray(a.specialisations) && a.specialisations.includes('formateur_sup');
+      const coursCell = (champ) => !coursDispo
+        ? '<td style="text-align:center;color:var(--text-light);">—</td>'
+        : editable
+          ? `<td style="text-align:center;"><input type="checkbox" class="cours-check" data-id="${a.id}" data-cours="${champ}"${a[champ] ? ' checked' : ''}></td>`
+          : `<td style="text-align:center;">${boolBadge(a[champ])}</td>`;
       tr.innerHTML = editable ? `
         <td>${agentChip(a.prenom, a.nom)}</td>
         <td><span class="role-badge ${a.role}">${ROLE_LABELS[a.role] || a.role}</span></td>
         <td><select class="role-select" data-id="${a.id}">${options}</select></td>
         <td style="text-align:center;"><input type="checkbox" class="specialisation-check" data-id="${a.id}"${isEnqueteur ? ' checked' : ''}></td>
         <td style="text-align:center;"><input type="checkbox" class="formateur-check" data-id="${a.id}"${isFormateur ? ' checked' : ''}></td>
+        <td style="text-align:center;"><input type="checkbox" class="formateur-sup-check" data-id="${a.id}"${isFormateurSup ? ' checked' : ''}></td>
+        ${coursCell('cours1')}
+        ${coursCell('cours2')}
         <td><button class="btn-toggle-actif ${a.actif ? '' : 'inactif'}" data-id="${a.id}" data-actif="${a.actif}">${a.actif ? 'Actif' : 'Désactivé'}</button></td>
         <td><button class="btn-delete-agent" data-id="${a.id}" data-nom="${escapeHtml(a.prenom)} ${escapeHtml(a.nom)}">Supprimer</button></td>` : `
         <td>${agentChip(a.prenom, a.nom)}</td>
         <td><span class="role-badge ${a.role}">${ROLE_LABELS[a.role] || a.role}</span></td>
-        <td colspan="5" style="color:var(--text-light);">Lecture seule — permission "Gérer les agents" requise</td>`;
+        <td colspan="4" style="color:var(--text-light);">Lecture seule — permission "Gérer les agents" requise</td>
+        ${coursCell('cours1')}
+        ${coursCell('cours2')}
+        <td colspan="2"></td>`;
       tbody.appendChild(tr);
     });
     if (!editable) return;
+
+    if (!coursDispo) {
+      const warn = document.createElement('tr');
+      warn.innerHTML = '<td colspan="10" style="color:var(--text-light);">Colonnes cours1/cours2 introuvables — exécute 12_migration_cours.sql. En attendant, les promotions ne sont pas bloquées.</td>';
+      tbody.appendChild(warn);
+    }
 
     tbody.querySelectorAll('.role-select').forEach(sel => {
       sel.addEventListener('change', async () => {
@@ -263,8 +293,19 @@ async function loadAgents() {
         const role = sel.value;
         const agent = agentsList.find(x => x.id === id);
         const nomAgent = agent ? `${agent.prenom} ${agent.nom}` : id;
+        const ancienRole = agent ? agent.role : null;
+
+        // Promotion = passage à un grade supérieur : Cours 1 ET Cours 2 doivent être validés
+        const estPromotion = ancienRole && ROLE_ORDER.indexOf(role) > ROLE_ORDER.indexOf(ancienRole);
+        if (coursDispo && estPromotion && !(agent && agent.cours1 && agent.cours2)) {
+          const manquants = [!(agent && agent.cours1) && 'Cours 1', !(agent && agent.cours2) && 'Cours 2'].filter(Boolean).join(' + ');
+          alert(`Promotion refusée : ${nomAgent} n'a pas validé tous les cours (manquant : ${manquants}).`);
+          logAdmin('agent.promotion_bloquee', nomAgent, { de: ancienRole, vers: role, manquants });
+          sel.value = ancienRole;
+          return;
+        }
+
         try {
-          const ancienRole = agent ? agent.role : null;
           await supaPatch('agents', `id=eq.${id}`, { role }, true);
           logAdmin('agent.role_change', nomAgent, { ancien: ancienRole, nouveau: role });
           if (currentUser && id === currentUser.id) {
@@ -272,7 +313,21 @@ async function loadAgents() {
             saveSession(SESSION_KEY, currentUser);
           }
           loadAgents();
-        } catch (e) { console.error(e); }
+        } catch (e) { console.error(e); sel.value = ancienRole; }
+      });
+    });
+
+    tbody.querySelectorAll('.cours-check').forEach(chk => {
+      chk.addEventListener('change', async () => {
+        const agent = agentsList.find(x => x.id === chk.dataset.id);
+        if (!agent) return;
+        const champ = chk.dataset.cours;
+        const maj = { [champ]: chk.checked, cours_maj_par: `${currentUser.prenom} ${currentUser.nom}`, cours_maj_at: new Date().toISOString() };
+        try {
+          await supaPatch('agents', `id=eq.${agent.id}`, maj, true);
+          agent[champ] = chk.checked;
+          logAdmin('agent.cours', `${agent.prenom} ${agent.nom}`, { cours: champ === 'cours1' ? 'Cours 1' : 'Cours 2', valide: chk.checked });
+        } catch (e) { console.error(e); chk.checked = !chk.checked; }
       });
     });
 
@@ -302,6 +357,21 @@ async function loadAgents() {
           await supaPatch('agents', `id=eq.${id}`, { specialisations: specs }, true);
           if (agent) agent.specialisations = specs;
           logAdmin('agent.formateur', nomAgent, { formateur: chk.checked });
+        } catch (e) { console.error(e); chk.checked = !chk.checked; }
+      });
+    });
+
+    tbody.querySelectorAll('.formateur-sup-check').forEach(chk => {
+      chk.addEventListener('change', async () => {
+        const id = chk.dataset.id;
+        const agent = agentsList.find(x => x.id === id);
+        const nomAgent = agent ? `${agent.prenom} ${agent.nom}` : id;
+        try {
+          const autres = (agent && Array.isArray(agent.specialisations) ? agent.specialisations : []).filter(x => x !== 'formateur_sup');
+          const specs = chk.checked ? [...autres, 'formateur_sup'] : autres;
+          await supaPatch('agents', `id=eq.${id}`, { specialisations: specs }, true);
+          if (agent) agent.specialisations = specs;
+          logAdmin('agent.formateur_sup', nomAgent, { formateur_sup: chk.checked });
         } catch (e) { console.error(e); chk.checked = !chk.checked; }
       });
     });
