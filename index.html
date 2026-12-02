@@ -261,20 +261,50 @@
           <div class="group-panel" data-group="formations">
             <section class="panel-section">
               <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg> Formations</h3>
-              <p class="info-text">Réservé aux formateurs et à la gérance. Suivi des formations dispensées aux agents.</p>
+              <p class="info-text">Réservé aux formateurs et à la gérance. Planifie une session, inscris les agents concernés et suis le résultat de chacun.</p>
               <form id="formation-form" class="form-grid">
                 <input type="text" id="formation-titre" placeholder="Titre de la formation" maxlength="120" required>
-                <input type="text" id="formation-stagiaire" placeholder="Agent(s) formé(s) (optionnel)" maxlength="80">
+                <select id="formation-type">
+                  <option value="">Type de formation...</option>
+                </select>
+
+                <div class="form-label">Date &amp; heure prévues (optionnel)</div>
+                <input type="datetime-local" id="formation-date">
+
+                <input type="text" id="formation-lieu" placeholder="Lieu (optionnel)" maxlength="80">
+
+                <div class="form-label">Participants (agents formés)</div>
+                <select id="formation-participant-select">
+                  <option value="">Choisir un agent à ajouter...</option>
+                </select>
+                <div id="formation-participants-selected" class="infraction-badges"></div>
+
                 <textarea id="formation-description" placeholder="Description / programme de la formation" rows="3"></textarea>
                 <select id="formation-statut">
                   <option value="ouvert">Planifiée</option>
                   <option value="en_cours">En cours</option>
                   <option value="clos">Terminée</option>
+                  <option value="annule">Annulée</option>
                 </select>
                 <button type="submit" class="btn-primary">Créer la formation</button>
+                <p id="formation-status" class="error"></p>
               </form>
+
+              <div class="plaintes-list-head">
+                <span class="plaintes-list-count" id="formations-count"></span>
+                <div class="search-filters">
+                  <input type="text" id="formation-search" placeholder="Rechercher par titre, agent..." maxlength="60" autocomplete="off">
+                  <select id="formation-filtre-type"><option value="">Tous les types</option></select>
+                  <select id="formation-filtre-statut">
+                    <option value="">Tous les statuts</option>
+                    <option value="ouvert">Planifiée</option>
+                    <option value="en_cours">En cours</option>
+                    <option value="clos">Terminée</option>
+                    <option value="annule">Annulée</option>
+                  </select>
+                </div>
+              </div>
               <div class="list-box">
-                <h4>Formations</h4>
                 <ul id="formations-list" class="dossiers-grid"></ul>
               </div>
             </section>
@@ -385,10 +415,16 @@
           <option value="ouvert">Planifiée</option>
           <option value="en_cours">En cours</option>
           <option value="clos">Terminée</option>
+          <option value="annule">Annulée</option>
         </select>
       </div>
 
       <p id="formation-modal-description" class="info-text" style="margin-top:12px;"></p>
+
+      <div class="list-box" style="margin-top:6px;">
+        <h4>Participants &amp; résultats</h4>
+        <ul id="formation-participants-list"></ul>
+      </div>
 
       <div class="list-box" style="margin-top:6px;">
         <h4>Photos</h4>
