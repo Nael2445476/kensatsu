@@ -259,6 +259,22 @@
 
           <!-- GROUPE FORMATIONS -->
           <div class="group-panel" data-group="formations">
+            <!-- Catalogue des types de formation : réservé aux formateurs haut gradés -->
+            <section class="panel-section hidden" id="formation-catalogue-section">
+              <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg> Catalogue des types de formation</h3>
+              <p class="info-text">Réservé aux formateurs haut gradés (Commandant et plus). Les types créés ici apparaissent dans le menu "Type de formation" ci-dessous pour tous les formateurs.</p>
+              <form id="formation-type-form" class="form-grid" style="grid-template-columns:2fr 3fr 1fr auto;align-items:end;">
+                <div class="field"><label>Nom</label><input type="text" id="ftype-nom" maxlength="120" required></div>
+                <div class="field"><label>Description (optionnel)</label><input type="text" id="ftype-description" maxlength="300"></div>
+                <div class="field"><label>Ordre</label><input type="number" id="ftype-ordre" value="0" style="width:70px;"></div>
+                <button type="submit" class="btn-primary" style="width:auto;padding:10px 18px;">Ajouter</button>
+              </form>
+              <p id="formation-type-status" class="error"></p>
+              <div class="list-box" style="margin-top:12px;">
+                <ul id="formation-types-list"></ul>
+              </div>
+            </section>
+
             <section class="panel-section">
               <h3><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg> Formations</h3>
               <p class="info-text">Réservé aux formateurs et à la gérance. Planifie une session, inscris les agents concernés et suis le résultat de chacun.</p>
@@ -568,6 +584,6 @@
 
 </script>
   <script src="common.js?v=25"></script>
-  <script src="app.js?v=26"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>
