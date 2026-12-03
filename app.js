@@ -480,7 +480,7 @@ function renderInstitutionsPick() {
   if (!wrap) return;
   wrap.innerHTML = PLAINTE_INSTITUTIONS.map(nom => {
     const actif = accusesSelectionnes.some(a => a.institution && a.nom === nom);
-    return `<button type="button" class="tag ${actif ? 'tag-recidive2' : 'tag-impaye'} plainte-institution-btn" data-nom="${escapeHtml(nom)}" style="cursor:pointer;border:none;" title="${actif ? 'Retirer' : 'Ajouter'} cette institution">🏛 ${escapeHtml(nom)}${actif ? ' ✓' : ' +'}</button>`;
+    return `<button type="button" class="tag ${actif ? 'tag-recidive2' : 'tag-impaye'} plainte-institution-btn" data-nom="${escapeHtml(nom)}" style="cursor:pointer;border:none;" title="${actif ? 'Retirer' : 'Ajouter'} cette institution">${escapeHtml(nom)}${actif ? ' ✓' : ' +'}</button>`;
   }).join('');
   wrap.querySelectorAll('.plainte-institution-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -497,9 +497,9 @@ function renderAccusesSelectionnes() {
   const wrap = document.getElementById('plainte-accuses-selected');
   wrap.innerHTML = accusesSelectionnes.map((a, i) =>
     a.institution
-      ? `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">🏛 ${escapeHtml(a.nom)} (institution) ✕</span>`
+      ? `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">${escapeHtml(a.nom)} (institution) ✕</span>`
       : a.section
-      ? `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">📂 ${escapeHtml(a.nom)} (section) ✕</span>`
+      ? `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">${escapeHtml(a.nom)} (section) ✕</span>`
       : `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">${escapeHtml(a.nom)} (${escapeHtml(a.grade)}) ✕</span>`
   ).join('');
   renderInstitutionsPick();
@@ -648,7 +648,7 @@ async function loadPlaintes() {
         : 'non renseigné';
       let accuseTxt;
       if (Array.isArray(p.accuses) && p.accuses.length > 0) {
-        accuseTxt = p.accuses.map(a => a.institution ? `🏛 ${a.nom} (institution)` : a.section ? `📂 ${a.nom} (section)` : `${a.nom} (${a.grade})`).join(', ');
+        accuseTxt = p.accuses.map(a => a.institution ? `${a.nom} (institution)` : a.section ? `${a.nom} (section)` : `${a.nom} (${a.grade})`).join(', ');
       } else {
         accuseTxt = p.mis_en_cause_nom ? p.mis_en_cause_nom + (p.accuse_grade ? ` (${p.accuse_grade})` : '') : 'Non renseigné';
       }
