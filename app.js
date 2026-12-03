@@ -434,7 +434,7 @@ wireNinjaPicker('plainte-plaignant-search', 'plainte-plaignant-results', (c) => 
   grade.innerHTML = `<div class="ap-row"><span class="ap-label">Grade</span><strong>${escapeHtml(rankLabel(c.rank))}</strong></div>`;
 });
 wireNinjaPicker('plainte-accuse-search', 'plainte-accuse-results', (c) => {
-  if (!accusesSelectionnes.find(a => !a.institution && a.charKey === c.charKey)) {
+  if (!accusesSelectionnes.find(a => !a.institution && !a.section && a.charKey === c.charKey)) {
     accusesSelectionnes.push({ nom: c.name, charKey: c.charKey, grade: rankLabel(c.rank) });
     renderAccusesSelectionnes();
   }
@@ -444,6 +444,36 @@ wireNinjaPicker('plainte-accuse-search', 'plainte-accuse-results', (c) => {
 // Institutions pouvant être visées directement par une plainte.
 // Pour en ajouter une, il suffit d'ajouter son nom dans cette liste.
 const PLAINTE_INSTITUTIONS = ['Koeki', 'Seimei'];
+
+// Sections (divisions) pouvant être visées par une plainte.
+const PLAINTE_SECTIONS = [
+  'militaire', 'orphelinat', 'academique', 'medical', 'irs', 'police', 'forgerons',
+  'archeologie', 'tribunal', 'logistique', 'diplomatie', 'missions', 'institut_sceaux',
+  'cuisine', 'journal', 'redressement', 'hana_do', 'art_talents', 'bibliotheque', 'justice'
+];
+function sectionLabel(s) {
+  const t = String(s).replace(/_/g, ' ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+(function initSectionSelect() {
+  const sel = document.getElementById('plainte-section-select');
+  if (!sel) return;
+  PLAINTE_SECTIONS.forEach(s => {
+    const o = document.createElement('option');
+    o.value = s;
+    o.textContent = sectionLabel(s);
+    sel.appendChild(o);
+  });
+  sel.addEventListener('change', () => {
+    if (!sel.value) return;
+    const nom = sectionLabel(sel.value);
+    if (!accusesSelectionnes.some(a => a.section && a.nom === nom)) {
+      accusesSelectionnes.push({ nom, grade: 'Section', section: true });
+      renderAccusesSelectionnes();
+    }
+    sel.value = '';
+  });
+})();
 
 function renderInstitutionsPick() {
   const wrap = document.getElementById('plainte-institutions-pick');
@@ -468,6 +498,8 @@ function renderAccusesSelectionnes() {
   wrap.innerHTML = accusesSelectionnes.map((a, i) =>
     a.institution
       ? `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">🏛 ${escapeHtml(a.nom)} (institution) ✕</span>`
+      : a.section
+      ? `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">📂 ${escapeHtml(a.nom)} (section) ✕</span>`
       : `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">${escapeHtml(a.nom)} (${escapeHtml(a.grade)}) ✕</span>`
   ).join('');
   renderInstitutionsPick();
@@ -616,7 +648,7 @@ async function loadPlaintes() {
         : 'non renseigné';
       let accuseTxt;
       if (Array.isArray(p.accuses) && p.accuses.length > 0) {
-        accuseTxt = p.accuses.map(a => a.institution ? `🏛 ${a.nom} (institution)` : `${a.nom} (${a.grade})`).join(', ');
+        accuseTxt = p.accuses.map(a => a.institution ? `🏛 ${a.nom} (institution)` : a.section ? `📂 ${a.nom} (section)` : `${a.nom} (${a.grade})`).join(', ');
       } else {
         accuseTxt = p.mis_en_cause_nom ? p.mis_en_cause_nom + (p.accuse_grade ? ` (${p.accuse_grade})` : '') : 'Non renseigné';
       }
