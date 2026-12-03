@@ -434,18 +434,43 @@ wireNinjaPicker('plainte-plaignant-search', 'plainte-plaignant-results', (c) => 
   grade.innerHTML = `<div class="ap-row"><span class="ap-label">Grade</span><strong>${escapeHtml(rankLabel(c.rank))}</strong></div>`;
 });
 wireNinjaPicker('plainte-accuse-search', 'plainte-accuse-results', (c) => {
-  if (!accusesSelectionnes.find(a => a.charKey === c.charKey)) {
+  if (!accusesSelectionnes.find(a => !a.institution && a.charKey === c.charKey)) {
     accusesSelectionnes.push({ nom: c.name, charKey: c.charKey, grade: rankLabel(c.rank) });
     renderAccusesSelectionnes();
   }
   document.getElementById('plainte-accuse-search').value = '';
 });
 
+// Institutions pouvant être visées directement par une plainte.
+// Pour en ajouter une, il suffit d'ajouter son nom dans cette liste.
+const PLAINTE_INSTITUTIONS = ['Koeki', 'Seimei'];
+
+function renderInstitutionsPick() {
+  const wrap = document.getElementById('plainte-institutions-pick');
+  if (!wrap) return;
+  wrap.innerHTML = PLAINTE_INSTITUTIONS.map(nom => {
+    const actif = accusesSelectionnes.some(a => a.institution && a.nom === nom);
+    return `<button type="button" class="tag ${actif ? 'tag-recidive2' : 'tag-impaye'} plainte-institution-btn" data-nom="${escapeHtml(nom)}" style="cursor:pointer;border:none;" title="${actif ? 'Retirer' : 'Ajouter'} cette institution">🏛 ${escapeHtml(nom)}${actif ? ' ✓' : ' +'}</button>`;
+  }).join('');
+  wrap.querySelectorAll('.plainte-institution-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nom = btn.dataset.nom;
+      const i = accusesSelectionnes.findIndex(a => a.institution && a.nom === nom);
+      if (i >= 0) accusesSelectionnes.splice(i, 1);
+      else accusesSelectionnes.push({ nom, grade: 'Institution', institution: true });
+      renderAccusesSelectionnes();
+    });
+  });
+}
+
 function renderAccusesSelectionnes() {
   const wrap = document.getElementById('plainte-accuses-selected');
   wrap.innerHTML = accusesSelectionnes.map((a, i) =>
-    `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">${escapeHtml(a.nom)} (${escapeHtml(a.grade)}) ✕</span>`
+    a.institution
+      ? `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">🏛 ${escapeHtml(a.nom)} (institution) ✕</span>`
+      : `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">${escapeHtml(a.nom)} (${escapeHtml(a.grade)}) ✕</span>`
   ).join('');
+  renderInstitutionsPick();
   wrap.querySelectorAll('.plainte-accuse-chip').forEach(el => {
     el.addEventListener('click', () => {
       accusesSelectionnes.splice(Number(el.dataset.i), 1);
@@ -453,6 +478,8 @@ function renderAccusesSelectionnes() {
     });
   });
 }
+
+renderInstitutionsPick();
 
 // --- Faits reprochés (choix multiple d'articles) ---
 let plainteArticlesSelectionnes = [];
@@ -513,7 +540,7 @@ function resetPlainteForm() {
   plainteArticlesSelectionnes = [];
   plaintePhotoDataUrl = null;
   document.getElementById('plainte-plaignant-grade').classList.add('hidden');
-  document.getElementById('plainte-accuses-selected').innerHTML = '';
+  renderAccusesSelectionnes();
   document.getElementById('plainte-articles-results').classList.add('hidden');
   document.getElementById('plainte-articles-selected').innerHTML = '';
   document.getElementById('plainte-photo-img').classList.add('hidden');
@@ -589,7 +616,7 @@ async function loadPlaintes() {
         : 'non renseigné';
       let accuseTxt;
       if (Array.isArray(p.accuses) && p.accuses.length > 0) {
-        accuseTxt = p.accuses.map(a => `${a.nom} (${a.grade})`).join(', ');
+        accuseTxt = p.accuses.map(a => a.institution ? `🏛 ${a.nom} (institution)` : `${a.nom} (${a.grade})`).join(', ');
       } else {
         accuseTxt = p.mis_en_cause_nom ? p.mis_en_cause_nom + (p.accuse_grade ? ` (${p.accuse_grade})` : '') : 'Non renseigné';
       }
