@@ -447,14 +447,11 @@ const PLAINTE_INSTITUTIONS = ['Koeki', 'Seimei'];
 
 // Sections (divisions) pouvant être visées par une plainte.
 const PLAINTE_SECTIONS = [
-  'militaire', 'orphelinat', 'academique', 'medical', 'irs', 'police', 'forgerons',
-  'archeologie', 'tribunal', 'logistique', 'diplomatie', 'missions', 'institut_sceaux',
-  'cuisine', 'journal', 'redressement', 'hana_do', 'art_talents', 'bibliotheque', 'justice'
+  'Militaire', 'Orphelinat', 'Academie', 'Seimei', 'Irs', 'Kensatsu', 'Forge',
+  'Archeologie', 'Tribunal', 'Koeki', 'Diplomatie', 'BDM', 'Fukan', 'Cuisine',
+  'Journal', 'Fudan Sho', 'Kobo'
 ];
-function sectionLabel(s) {
-  const t = String(s).replace(/_/g, ' ');
-  return t.charAt(0).toUpperCase() + t.slice(1);
-}
+function sectionLabel(s) { return String(s); }
 (function initSectionSelect() {
   const sel = document.getElementById('plainte-section-select');
   if (!sel) return;
