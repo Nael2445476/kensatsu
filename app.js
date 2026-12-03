@@ -441,10 +441,6 @@ wireNinjaPicker('plainte-accuse-search', 'plainte-accuse-results', (c) => {
   document.getElementById('plainte-accuse-search').value = '';
 });
 
-// Institutions pouvant être visées directement par une plainte.
-// Pour en ajouter une, il suffit d'ajouter son nom dans cette liste.
-const PLAINTE_INSTITUTIONS = ['Koeki', 'Seimei'];
-
 // Sections (divisions) pouvant être visées par une plainte.
 const PLAINTE_SECTIONS = [
   'Militaire', 'Orphelinat', 'Academie', 'Seimei', 'Irs', 'Kensatsu', 'Forge',
@@ -472,24 +468,6 @@ function sectionLabel(s) { return String(s); }
   });
 })();
 
-function renderInstitutionsPick() {
-  const wrap = document.getElementById('plainte-institutions-pick');
-  if (!wrap) return;
-  wrap.innerHTML = PLAINTE_INSTITUTIONS.map(nom => {
-    const actif = accusesSelectionnes.some(a => a.institution && a.nom === nom);
-    return `<button type="button" class="tag ${actif ? 'tag-recidive2' : 'tag-impaye'} plainte-institution-btn" data-nom="${escapeHtml(nom)}" style="cursor:pointer;border:none;" title="${actif ? 'Retirer' : 'Ajouter'} cette institution">${escapeHtml(nom)}${actif ? ' ✓' : ' +'}</button>`;
-  }).join('');
-  wrap.querySelectorAll('.plainte-institution-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const nom = btn.dataset.nom;
-      const i = accusesSelectionnes.findIndex(a => a.institution && a.nom === nom);
-      if (i >= 0) accusesSelectionnes.splice(i, 1);
-      else accusesSelectionnes.push({ nom, grade: 'Institution', institution: true });
-      renderAccusesSelectionnes();
-    });
-  });
-}
-
 function renderAccusesSelectionnes() {
   const wrap = document.getElementById('plainte-accuses-selected');
   wrap.innerHTML = accusesSelectionnes.map((a, i) =>
@@ -499,7 +477,6 @@ function renderAccusesSelectionnes() {
       ? `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">${escapeHtml(a.nom)} (section) ✕</span>`
       : `<span class="tag tag-recidive2 plainte-accuse-chip" data-i="${i}" title="Cliquer pour retirer">${escapeHtml(a.nom)} (${escapeHtml(a.grade)}) ✕</span>`
   ).join('');
-  renderInstitutionsPick();
   wrap.querySelectorAll('.plainte-accuse-chip').forEach(el => {
     el.addEventListener('click', () => {
       accusesSelectionnes.splice(Number(el.dataset.i), 1);
@@ -507,8 +484,6 @@ function renderAccusesSelectionnes() {
     });
   });
 }
-
-renderInstitutionsPick();
 
 // --- Faits reprochés (choix multiple d'articles) ---
 let plainteArticlesSelectionnes = [];
