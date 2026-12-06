@@ -1077,7 +1077,7 @@ async function loadInfractionsList() {
   ul.innerHTML = '<li class="list-empty">Chargement...</li>';
   try {
     const rows = await supaGet('infractions',
-      `ninja_char_key=eq.${encodeURIComponent(selectedNinjaKey)}&select=*,articles_code_penal(code,libelle,categorie)&order=created_at.desc`);
+      `ninja_char_key=eq.${encodeURIComponent(selectedNinjaKey)}&select=*,articles_code_penal(code,libelle,categorie),agents(nom,prenom)&order=created_at.desc`);
     ul.innerHTML = '';
     if (rows.length === 0) {
       ul.innerHTML = '<li class="list-empty">Casier vierge — aucune infraction enregistrée</li>';
@@ -1094,6 +1094,7 @@ function renderInfractionItem(r) {
   const art = r.articles_code_penal || {};
   const li = document.createElement('li');
   const date = new Date(r.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const agentTxt = r.agents ? `${r.agents.prenom} ${r.agents.nom}` : 'agent supprimé';
   let badges = '';
   if (r.recidive_niveau === 1) badges += '<span class="tag tag-recidive1">1ère récidive +20%</span>';
   if (r.recidive_niveau === 2) badges += '<span class="tag tag-recidive2">2e récidive +40%</span>';
@@ -1103,7 +1104,7 @@ function renderInfractionItem(r) {
     <div class="infraction-item">
       <div class="infraction-left">
         <div class="infraction-titre">${escapeHtml(art.code || '')} — ${escapeHtml(art.libelle || '')}</div>
-        <div class="infraction-meta">${date} ${r.cellule_minutes ? '· ' + r.cellule_minutes + ' min de cellule' : ''} · Comparution ${boolBadge(r.comparution)} · Jugement ${jugementBadge(r.jugement)}</div>
+        <div class="infraction-meta">${date} ${r.cellule_minutes ? '· ' + r.cellule_minutes + ' min de cellule' : ''} · Comparution ${boolBadge(r.comparution)} · Jugement ${jugementBadge(r.jugement)} · Agent : ${escapeHtml(agentTxt)}</div>
         <div class="infraction-badges">${badges}</div>
         ${r.commentaire ? `<div class="infraction-meta">"${escapeHtml(r.commentaire)}"</div>` : ''}
       </div>
@@ -1361,9 +1362,7 @@ async function loadHistorique() {
     filtered.forEach(r => {
       const li = renderInfractionItem(r);
       const meta = li.querySelector('.infraction-meta');
-      if (meta && r.agents) {
-        meta.innerHTML += ` · Ninja : <strong>${escapeHtml(r.ninja_nom)}</strong> · Agent : ${escapeHtml(r.agents.prenom)} ${escapeHtml(r.agents.nom)}`;
-      }
+      if (meta) meta.innerHTML += ` · Ninja : <strong>${escapeHtml(r.ninja_nom)}</strong>`;
       ul.appendChild(li);
     });
   } catch (e) {
