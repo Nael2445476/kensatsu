@@ -639,30 +639,29 @@ body.dark .ny-seg { border-bottom-color: rgba(255,228,154,.35); }
   50% { opacity: .4; filter: brightness(.75); box-shadow: 0 0 3px 0 var(--c); }
 }
 
-/* ---------- Badge millésime 2027 ---------- */
-.ny-year-badge {
-  position: fixed; top: 38px; left: 50%; transform: translateX(-50%);
-  z-index: 91; display: flex; align-items: center; gap: 8px;
-  padding: 7px 20px; border-radius: 30px; pointer-events: none;
+/* ---------- Badge millésime 2027 (collé à droite de l'horloge) ---------- */
+.ny-year-tag {
+  display: inline-flex; align-items: center; gap: 6px; vertical-align: middle;
+  margin-left: 14px; padding: 4px 14px; border-radius: 20px;
   background: linear-gradient(135deg, rgba(12,18,48,.92), rgba(6,10,28,.92));
   border: 1px solid rgba(227,172,61,.55);
-  box-shadow: 0 6px 20px rgba(0,0,0,.25), 0 0 24px rgba(227,172,61,.2);
-  font-family: 'Cinzel', serif; font-weight: 700; letter-spacing: .12em;
-  font-size: 13px; color: var(--gold-light); text-transform: uppercase;
+  box-shadow: 0 4px 14px rgba(0,0,0,.2), 0 0 16px rgba(227,172,61,.18);
+  font-family: 'Cinzel', serif; font-weight: 700; letter-spacing: .1em;
+  font-size: 11px; color: var(--gold-light); text-transform: uppercase;
   animation: ny-badge-in .6s cubic-bezier(.2,.8,.3,1) both, ny-badge-glow 3.2s ease-in-out 1s infinite;
 }
-.ny-year-badge .ny-year-num {
-  font-size: 16px; color: #fff; letter-spacing: .06em;
-  text-shadow: 0 0 10px rgba(227,172,61,.6);
+.ny-year-tag .ny-year-num {
+  font-size: 13px; color: #fff; letter-spacing: .05em;
+  text-shadow: 0 0 8px rgba(227,172,61,.6);
 }
-@keyframes ny-badge-in { from { opacity: 0; transform: translateX(-50%) translateY(-14px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+@keyframes ny-badge-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes ny-badge-glow {
-  0%, 100% { box-shadow: 0 6px 20px rgba(0,0,0,.25), 0 0 24px rgba(227,172,61,.2); }
-  50% { box-shadow: 0 6px 20px rgba(0,0,0,.25), 0 0 36px rgba(227,172,61,.4); }
+  0%, 100% { box-shadow: 0 4px 14px rgba(0,0,0,.2), 0 0 16px rgba(227,172,61,.18); }
+  50% { box-shadow: 0 4px 14px rgba(0,0,0,.2), 0 0 26px rgba(227,172,61,.35); }
 }
 @media (max-width: 640px) {
-  .ny-year-badge { top: 36px; font-size: 11px; padding: 6px 14px; }
-  .ny-year-badge .ny-year-num { font-size: 13px; }
+  .ny-year-tag { margin-left: 8px; font-size: 9.5px; padding: 3px 10px; }
+  .ny-year-tag .ny-year-num { font-size: 11px; }
 }
 
 /* ---------- Confettis + feux d'artifice (canvas) ---------- */
@@ -784,7 +783,7 @@ body.dark .clock { color: var(--gold-light); }
 @media (prefers-reduced-motion: reduce) {
   .ny-bulb { animation: none; }
   .auth-form::before, .panel-section::before, .stat-card::before { animation: none; }
-  .ny-year-badge { animation: none; }
+  .ny-year-tag { animation: none; }
 }
 
 /* ---------- Palette dorée / minuit ---------- */
