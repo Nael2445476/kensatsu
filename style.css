@@ -573,8 +573,9 @@ body.dark .admin-sidebar { background: linear-gradient(180deg, rgba(7,9,12,.98),
 
 
 /* =========================================================
-   THÈME NOUVEL AN — Kensatsu de Sunagakure
-   Réveillon doré : guirlande scintillante, confettis et feux d'artifice.
+   THÈME NOUVEL AN 2027 — Kensatsu de Sunagakure
+   Réveillon doré : guirlande scintillante, confettis,
+   feux d'artifice et badge "2027".
    À charger APRÈS style.css (et admin.css).
    Pour le retirer : supprimer simplement le <link> et le <script>.
    ========================================================= */
@@ -636,6 +637,32 @@ body.dark .ny-seg { border-bottom-color: rgba(255,228,154,.35); }
 @keyframes ny-twinkle {
   0%, 100% { opacity: 1; filter: brightness(1.2); }
   50% { opacity: .4; filter: brightness(.75); box-shadow: 0 0 3px 0 var(--c); }
+}
+
+/* ---------- Badge millésime 2027 ---------- */
+.ny-year-badge {
+  position: fixed; top: 38px; left: 50%; transform: translateX(-50%);
+  z-index: 91; display: flex; align-items: center; gap: 8px;
+  padding: 7px 20px; border-radius: 30px; pointer-events: none;
+  background: linear-gradient(135deg, rgba(12,18,48,.92), rgba(6,10,28,.92));
+  border: 1px solid rgba(227,172,61,.55);
+  box-shadow: 0 6px 20px rgba(0,0,0,.25), 0 0 24px rgba(227,172,61,.2);
+  font-family: 'Cinzel', serif; font-weight: 700; letter-spacing: .12em;
+  font-size: 13px; color: var(--gold-light); text-transform: uppercase;
+  animation: ny-badge-in .6s cubic-bezier(.2,.8,.3,1) both, ny-badge-glow 3.2s ease-in-out 1s infinite;
+}
+.ny-year-badge .ny-year-num {
+  font-size: 16px; color: #fff; letter-spacing: .06em;
+  text-shadow: 0 0 10px rgba(227,172,61,.6);
+}
+@keyframes ny-badge-in { from { opacity: 0; transform: translateX(-50%) translateY(-14px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+@keyframes ny-badge-glow {
+  0%, 100% { box-shadow: 0 6px 20px rgba(0,0,0,.25), 0 0 24px rgba(227,172,61,.2); }
+  50% { box-shadow: 0 6px 20px rgba(0,0,0,.25), 0 0 36px rgba(227,172,61,.4); }
+}
+@media (max-width: 640px) {
+  .ny-year-badge { top: 36px; font-size: 11px; padding: 6px 14px; }
+  .ny-year-badge .ny-year-num { font-size: 13px; }
 }
 
 /* ---------- Confettis + feux d'artifice (canvas) ---------- */
@@ -757,6 +784,7 @@ body.dark .clock { color: var(--gold-light); }
 @media (prefers-reduced-motion: reduce) {
   .ny-bulb { animation: none; }
   .auth-form::before, .panel-section::before, .stat-card::before { animation: none; }
+  .ny-year-badge { animation: none; }
 }
 
 /* ---------- Palette dorée / minuit ---------- */
