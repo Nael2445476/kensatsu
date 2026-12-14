@@ -542,92 +542,172 @@
   </div>
 
   <script>
-/* Thème Noël — guirlande lumineuse + neige (désactivable) */
+/* Thème Nouvel An — guirlande scintillante + confettis + feux d'artifice (désactivable) */
 (function () {
   'use strict';
 
   /* ---------- Guirlande ---------- */
-  var COLORS = ['#ff4d4d', '#ffd24d', '#4dff88', '#4da6ff', '#ff7ad9'];
-  var lights = document.createElement('div');
-  lights.className = 'xmas-lights';
-  document.body.appendChild(lights);
+  var COLORS = ['#e3ac3d', '#ffe49a', '#c81e3d', '#2e6bff', '#9a5de0'];
+  var garland = document.createElement('div');
+  garland.className = 'ny-garland';
+  document.body.appendChild(garland);
 
-  function buildLights() {
-    lights.innerHTML = '';
+  function buildGarland() {
+    garland.innerHTML = '';
     var n = Math.ceil(window.innerWidth / 40) + 1;
     for (var i = 0; i < n; i++) {
       var seg = document.createElement('div');
-      seg.className = 'xmas-seg';
+      seg.className = 'ny-seg';
       var b = document.createElement('span');
-      b.className = 'xmas-bulb';
+      b.className = 'ny-bulb';
       b.style.setProperty('--c', COLORS[i % COLORS.length]);
-      b.style.setProperty('--d', ((i * 0.37) % 2.4).toFixed(2) + 's');
+      b.style.setProperty('--d', ((i * 0.37) % 2.6).toFixed(2) + 's');
       seg.appendChild(b);
-      lights.appendChild(seg);
+      garland.appendChild(seg);
     }
   }
-  buildLights();
+  buildGarland();
   var rt;
   window.addEventListener('resize', function () {
     clearTimeout(rt);
-    rt = setTimeout(buildLights, 200);
+    rt = setTimeout(buildGarland, 200);
   });
 
-  /* ---------- Neige ---------- */
+  /* ---------- Confettis + feux d'artifice ---------- */
+  var FX_COLORS = ['#ffd24d', '#ff5964', '#6aa8ff', '#c084fc', '#ffffff', '#f0c419', '#5ce0b4'];
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var canvas = document.createElement('canvas');
-  canvas.id = 'xmas-snow';
+  canvas.id = 'ny-fx-canvas';
   document.body.appendChild(canvas);
   var ctx = canvas.getContext('2d');
-  var W = 0, H = 0, flakes = [], raf = null;
+  var W = 0, H = 0, confetti = [], rockets = [], sparks = [], raf = null, nextRocketAt = 0, clockT = 0;
 
   function enabled() {
-    try { return localStorage.getItem('xmas-snow') !== 'off'; } catch (e) { return true; }
+    try { return localStorage.getItem('ny-fx') !== 'off'; } catch (e) { return true; }
   }
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
 
   function resize() {
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = window.innerWidth; H = window.innerHeight;
     canvas.width = W * dpr; canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var count = Math.min(180, Math.round(W / 9));
-    while (flakes.length < count) flakes.push(newFlake(true));
-    flakes.length = count;
+    var count = Math.min(90, Math.round(W / 13));
+    while (confetti.length < count) confetti.push(newConfetto(true));
+    confetti.length = count;
   }
 
-  function newFlake(anywhere) {
+  function newConfetto(anywhere) {
     return {
       x: Math.random() * W,
       y: anywhere ? Math.random() * H : -10,
-      r: Math.random() * 3 + 1.4,
-      v: Math.random() * 0.9 + 0.4,
-      a: Math.random() * Math.PI * 2,
-      s: Math.random() * 0.012 + 0.004
+      w: rand(5, 9), h: rand(3, 6),
+      rot: rand(0, 6.28), vrot: rand(-0.09, 0.09),
+      vy: rand(0.5, 1.3), vx: rand(-0.4, 0.4),
+      sway: rand(0, 6.28), swaySpeed: rand(0.01, 0.025),
+      color: pick(FX_COLORS)
     };
   }
 
-  function frame() {
+  function spawnRocket() {
+    var x = rand(W * 0.15, W * 0.85);
+    rockets.push({
+      x: x, y: H + 8, vy: rand(-8.5, -6.5),
+      targetY: rand(H * 0.18, H * 0.5),
+      color: pick(FX_COLORS), trail: []
+    });
+  }
+
+  function explode(x, y, color) {
+    var n = (Math.random() * 25 + 35) | 0;
+    for (var i = 0; i < n; i++) {
+      var ang = (i / n) * 6.2832 + rand(-0.12, 0.12);
+      var speed = rand(1.4, 4.4);
+      sparks.push({
+        x: x, y: y,
+        vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
+        life: 1, decay: rand(0.012, 0.022),
+        color: Math.random() < 0.25 ? '#ffffff' : color,
+        r: rand(1.2, 2.4)
+      });
+    }
+  }
+
+  function frame(ts) {
     ctx.clearRect(0, 0, W, H);
     var dark = document.body.classList.contains('dark');
-    ctx.fillStyle = '#fff';
-    ctx.strokeStyle = dark ? 'rgba(255,255,255,.5)' : 'rgba(90,125,155,.55)';
+
+    /* confettis */
     ctx.lineWidth = 1;
-    for (var i = 0; i < flakes.length; i++) {
-      var f = flakes[i];
-      f.y += f.v * (0.6 + f.r / 3);
-      f.a += f.s;
-      f.x += Math.sin(f.a) * 0.5;
-      if (f.y > H + 10) { flakes[i] = newFlake(false); continue; }
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, 6.2832);
-      ctx.fill();
-      ctx.stroke();
+    for (var i = 0; i < confetti.length; i++) {
+      var c = confetti[i];
+      c.y += c.vy; c.sway += c.swaySpeed; c.x += c.vx + Math.sin(c.sway) * 0.5; c.rot += c.vrot;
+      if (c.y > H + 10) { confetti[i] = newConfetto(false); continue; }
+      ctx.save();
+      ctx.translate(c.x, c.y); ctx.rotate(c.rot);
+      ctx.fillStyle = c.color; ctx.globalAlpha = 0.9;
+      ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+      ctx.restore();
     }
+    ctx.globalAlpha = 1;
+
+    /* fusées montantes */
+    for (var r = rockets.length - 1; r >= 0; r--) {
+      var rk = rockets[r];
+      rk.trail.push({ x: rk.x, y: rk.y });
+      if (rk.trail.length > 10) rk.trail.shift();
+      rk.y += rk.vy; rk.vy += 0.05;
+      ctx.strokeStyle = rk.color; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (var t = 0; t < rk.trail.length; t++) {
+        var p = rk.trail[t];
+        ctx.globalAlpha = t / rk.trail.length * 0.6;
+        if (t === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.fillStyle = rk.color;
+      ctx.beginPath(); ctx.arc(rk.x, rk.y, 2.1, 0, 6.2832); ctx.fill();
+      if (rk.y <= rk.targetY || rk.vy >= 0) {
+        explode(rk.x, rk.y, rk.color);
+        rockets.splice(r, 1);
+      }
+    }
+
+    /* étincelles */
+    for (var s = sparks.length - 1; s >= 0; s--) {
+      var sp = sparks[s];
+      sp.vy += 0.045; sp.vx *= 0.985; sp.vy *= 0.985;
+      sp.x += sp.vx; sp.y += sp.vy; sp.life -= sp.decay;
+      if (sp.life <= 0) { sparks.splice(s, 1); continue; }
+      ctx.globalAlpha = Math.max(sp.life, 0);
+      ctx.fillStyle = sp.color;
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, 6.2832); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    /* programmation des prochaines fusées */
+    if (ts > nextRocketAt && rockets.length < 3) {
+      spawnRocket();
+      nextRocketAt = ts + rand(900, 2200);
+    }
+
     raf = requestAnimationFrame(frame);
   }
 
-  function start() { if (!raf && !reduce) { canvas.style.display = ''; raf = requestAnimationFrame(frame); } }
-  function stop() { if (raf) cancelAnimationFrame(raf); raf = null; ctx.clearRect(0, 0, W, H); canvas.style.display = 'none'; }
+  function start() {
+    if (!raf && !reduce) {
+      canvas.style.display = '';
+      nextRocketAt = 0;
+      raf = requestAnimationFrame(frame);
+    }
+  }
+  function stop() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = null; rockets.length = 0; sparks.length = 0;
+    ctx.clearRect(0, 0, W, H); canvas.style.display = 'none';
+  }
 
   resize();
   window.addEventListener('resize', resize);
@@ -636,12 +716,12 @@
     else if (enabled()) start();
   });
 
-  /* ---------- Bouton neige ---------- */
+  /* ---------- Bouton effets ---------- */
   var btn = document.createElement('button');
-  btn.className = 'snow-toggle';
+  btn.className = 'ny-fx-toggle';
   btn.type = 'button';
-  btn.title = 'Activer / couper la neige';
-  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4.2 7l15.6 10M4.2 17 19.8 7"/><path d="m9.5 3.5 2.5 2 2.5-2M9.5 20.5l2.5-2 2.5 2"/></svg>';
+  btn.title = "Activer / couper les feux d'artifice";
+  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.2 4.2l2.8 2.8M17 17l2.8 2.8M2 12h4M18 12h4M4.2 19.8L7 17M17 7l2.8-2.8"/><circle cx="12" cy="12" r="2.5"/></svg>';
   document.body.appendChild(btn);
 
   function apply() {
@@ -649,7 +729,7 @@
     else { btn.classList.add('off'); stop(); }
   }
   btn.addEventListener('click', function () {
-    try { localStorage.setItem('xmas-snow', enabled() ? 'off' : 'on'); } catch (e) {}
+    try { localStorage.setItem('ny-fx', enabled() ? 'off' : 'on'); } catch (e) {}
     apply();
   });
   apply();
